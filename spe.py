@@ -28,6 +28,14 @@ class Record:
 
 
 @dataclass(frozen=True)
+class Function:
+    name: str
+    parameters: tuple[Field, ...]
+    returns: tuple[Field, ...]
+    line: int
+
+
+@dataclass(frozen=True)
 class Action:
     text: str
     line: int
@@ -99,6 +107,7 @@ class Document:
     given: tuple[Given, ...]
     body: tuple[Statement, ...]
     records: tuple[Record, ...] = ()
+    functions: tuple[Function, ...] = ()
 
 
 class ParseError(ValueError):
@@ -112,75 +121,77 @@ KEYWORD = re.compile(
     r"^(given|while|for each|if|or if|or|otherwise|leave|continue|return)(?=\s|[,:]|$)"
 )
 LOOP_NAME = re.compile(r"[a-z][a-z0-9-]* loop")
-NAME = r"[a-z][a-z0-9-]*(?: [a-z][a-z0-9-]*)*"
-RECORD_HEADER = re.compile(rf"(?:a|an) ({NAME}) is,")
-FIELD = re.compile(rf"(?:(?:a|an) )?({NAME})\s+\(([^()]*)\)(,?)")
-PRIMITIVES = {"string", "number", "boolean"}
+IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
+DEFINITION = re.compile(rf"(type|function): +({IDENTIFIER})")
+FIELD = re.compile(rf"({IDENTIFIER}): +(.+)")
+OLD_RECORD = re.compile(r"(?:a|an) [a-z][a-z0-9 -]* is,")
+PRIMITIVES = {"str", "Number", "bool", "string", "number", "boolean"}
 
 
-def read_records(lines: list[str]) -> tuple[list[Record], int]:
-    records = []
-    names = set()
-    i = 0
-    while i < len(lines):
-        header = lines[i].rstrip()
-        if not header:
-            i += 1
-            continue
-        match = RECORD_HEADER.fullmatch(header)
+def read_definitions(lines: list[str]) -> tuple[list[Record], list[Function], int]:
+    records, functions = [], []
+    names = {"type": set(PRIMITIVES) | {"list"}, "function": set()}
+    source = ((n, raw.rstrip()) for n, raw in enumerate(lines, 1) if raw.strip())
+    for opening, fence in source:
+        if fence != "---":
+            return records, functions, opening - 1
+        start, header = next(source, (opening, ""))
+        match = DEFINITION.fullmatch(header)
         if not match:
-            break
-        name = match[1]
-        start = i + 1
-        if name in names or name in PRIMITIVES or name.startswith("list of "):
-            raise ParseError(start, 1, f"Type name ‘{name}’ is already in use or reserved.")
-        names.add(name)
-        i += 1
-        fields = []
-        field_names = set()
-        comma = True
-        while i < len(lines):
-            raw = lines[i].rstrip()
-            if not raw:
-                i += 1
-                continue
-            if not raw[0].isspace():
+            raise ParseError(start, 1, "Start the definition with ‘type: Name’ or ‘function: name’.")
+        kind, name = match.groups()
+        if name in names[kind]:
+            raise ParseError(start, 1, f"The {kind} name ‘{name}’ is already in use.")
+        names[kind].add(name)
+
+        fields: dict[str, Field] = {}
+        sections: dict[str, dict[str, Field]] = {}
+        for n, raw in source:
+            if raw == "---":
                 break
-            indent = len(raw) - len(raw.lstrip())
-            if indent != 4 or not raw.startswith("    "):
-                raise ParseError(i + 1, indent + 1, "Indent record fields by four spaces.")
-            if not comma:
-                previous = fields[-1].line
-                raise ParseError(previous, len(lines[previous - 1].rstrip()) + 1, "Separate record fields with a comma.")
-            field = FIELD.fullmatch(raw[4:])
+            if kind == "function" and raw in ("parameters:", "returns:"):
+                section = raw[:-1]
+                if section in sections:
+                    raise ParseError(n, 1, f"Duplicate ‘{section}’ section.")
+                fields = sections[section] = {}
+                continue
+            indent = 0 if kind == "type" else 4
+            if kind == "function" and not sections:
+                raise ParseError(n, 1, "Place function fields under ‘parameters:’ or ‘returns:’.")
+            field = FIELD.fullmatch(raw[indent:]) if raw.startswith(" " * indent) else None
             if not field:
-                raise ParseError(i + 1, 5, "Write a field name followed by its type in parentheses.")
-            field_name, annotation, comma = field.groups()
-            if field_name in field_names:
-                raise ParseError(i + 1, 5, f"Duplicate field ‘{field_name}’ in ‘{name}’.")
-            field_names.add(field_name)
-            fields.append(Field(field_name, annotation.strip(), i + 1))
-            i += 1
-        if not fields:
-            raise ParseError(start, len(header), "Declare at least one field in this record.")
-        records.append(Record(name, tuple(fields), start))
-    return records, i
+                raise ParseError(n, indent + 1, f"Write ‘name: Type’ starting in column {indent + 1}.")
+            key, annotation = field.groups()
+            if key in fields or (kind == "type" and key == "type"):
+                raise ParseError(n, indent + 1, f"Duplicate field ‘{key}’ in ‘{name}’.")
+            fields[key] = Field(key, annotation, n)
+        else:
+            raise ParseError(opening, 1, "Close this definition with ‘---’ on its own line.")
+        if kind == "type":
+            records.append(Record(name, tuple(fields.values()), start))
+        else:
+            parameters = tuple(sections.get("parameters", {}).values())
+            returns = tuple(sections.get("returns", {}).values())
+            functions.append(Function(name, parameters, returns, start))
+    return records, functions, len(lines)
 
 
 def parse(source: str) -> Document:
     lines = source.replace("\r\n", "\n").split("\n")
-    records, first_statement = read_records(lines)
+    records, functions, first_statement = read_definitions(lines)
     types = PRIMITIVES.union(record.name for record in records)
-    annotations = types | {"list of " + name + "s" for name in types} | {"list of " + name for name in types}
+    annotations = types | {f"list[{name}]" for name in types}
 
-    def check_type(annotation: str, line: int):
+    def check_type(annotation: str, line: int, column: int):
         if annotation not in annotations:
-            column = lines[line - 1].rindex("(") + 2
-            raise ParseError(line, column, f"Expected a primitive type, declared record, or list type. Got ‘{annotation}’.")
+            raise ParseError(line, column, f"Expected a primitive, declared type, or list[Type]. Got ‘{annotation}’.")
 
-    for record in records:
-        for field in record.fields:
-            check_type(field.annotation, field.line)
+    field_groups = [record.fields for record in records]
+    field_groups.extend(group for fn in functions for group in (fn.parameters, fn.returns))
+    for group in field_groups:
+        for field in group:
+            column = len(lines[field.line - 1].rstrip()) - len(field.annotation) + 1
+            check_type(field.annotation, field.line, column)
     context = []
     body = []
     parents = []
@@ -220,8 +231,10 @@ def parse(source: str) -> Document:
             raise ParseError(number, column, "Only indent one level after a block header.")
         while indent < len(parents) * 4:
             close_block()
-        if RECORD_HEADER.fullmatch(line):
-            raise ParseError(number, column, "Place record declarations at the top of the document.")
+        if line == "---":
+            raise ParseError(number, column, "Place frontmatter definitions at the top of the document, in column 1.")
+        if OLD_RECORD.fullmatch(line):
+            raise ParseError(number, column, "Declare this type in a ‘---’ block using ‘type: Name’.")
         keyword = KEYWORD.match(line)
         if keyword and keyword[0] == "or":
             raise ParseError(number, column + 2, "Use ‘or if <condition>,’ for an alternative or ‘otherwise,’ for the fallback.")
@@ -287,12 +300,12 @@ def parse(source: str) -> Document:
                 if not text:
                     raise ParseError(number, column + line.index("("), "Name the input before its type.")
                 annotation = suffix[1].strip()
-                check_type(annotation, number)
+                check_type(annotation, number, raw.rindex("(") + 2)
             context.append(Given(text, number, annotation))
         else:
             body.append(Action(line, number))
     while parents:
         close_block()
-    if not body:
+    if not body and not (records or functions):
         raise ParseError(len(lines), len(lines[-1]) + 1, "Add at least one statement.")
-    return Document(tuple(context), tuple(body), tuple(records))
+    return Document(tuple(context), tuple(body), tuple(records), tuple(functions))

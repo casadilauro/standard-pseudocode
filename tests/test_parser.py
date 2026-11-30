@@ -1,44 +1,58 @@
 import unittest
 from pathlib import Path
 
-from spe import Action, Continue, Document, Field, ForEach, Given, If, Leave, Or, Otherwise, ParseError, Record, Return, While, parse
+from spe import Action, Continue, Document, Field, ForEach, Function, Given, If, Leave, Or, Otherwise, ParseError, Record, Return, While, parse
 
 
 class ParserTests(unittest.TestCase):
-    def test_records_and_ordered_inputs(self):
+    def test_frontmatter_and_ordered_inputs(self):
         source = (
-            "a report is,\n    a title (string),\n    a confidence score (number),\n"
-            "    results (list of findings)\n\n"
-            "a finding is,\n    an observation (string),\n    accepted (boolean),\n"
-            "    tags (list of strings),\n\n"
-            "given a draft (report)\ngiven a baseline\ngiven previous results (list of findings)\n"
-            "return the draft"
+            "---\nfunction: review_draft\nparameters:\n    draft: Report\nreturns:\n"
+            "    results: list[Finding]\n---\n\n"
+            "---\ntype: Report\ntitle: str\nconfidence_score: Number\nresults: list[Finding]\n---\n"
+            "---\ntype: Finding\naccepted: bool\ntags: list[str]\n---\n"
+            "given a baseline\ngiven previous results (list[Finding])\nreturn the draft"
         )
         doc = parse(source.replace("\n", "\r\n"))
-        self.assertEqual(doc.records, (
-            Record("report", (Field("title", "string", 2), Field("confidence score", "number", 3),
-                              Field("results", "list of findings", 4)), 1),
-            Record("finding", (Field("observation", "string", 7), Field("accepted", "boolean", 8),
-                               Field("tags", "list of strings", 9)), 6),
+        self.assertEqual(doc.functions, (
+            Function("review_draft", (Field("draft", "Report", 4),),
+                     (Field("results", "list[Finding]", 6),), 2),
         ))
-        self.assertEqual(doc.given, (Given("a draft", 11, "report"), Given("a baseline", 12),
-                                     Given("previous results", 13, "list of findings")))
-        self.assertEqual(doc.body, (Return(14, "the draft"),))
+        self.assertEqual(doc.records, (
+            Record("Report", (Field("title", "str", 11), Field("confidence_score", "Number", 12),
+                              Field("results", "list[Finding]", 13)), 10),
+            Record("Finding", (Field("accepted", "bool", 17), Field("tags", "list[str]", 18)), 16),
+        ))
+        self.assertEqual(doc.given, (Given("a baseline", 20), Given("previous results", 21, "list[Finding]")))
+        self.assertEqual(doc.body, (Return(22, "the draft"),))
 
-    def test_record_diagnostics(self):
+    def test_definitions_can_be_sketches_without_a_body(self):
+        doc = parse("---\ntype: Draft\n---\n---\nfunction: prepare\n---\n---\nfunction: finish\n---")
+        self.assertEqual(doc.body, ())
+        self.assertEqual(doc.records, (Record("Draft", (), 2),))
+        self.assertEqual(doc.functions, (Function("prepare", (), (), 5), Function("finish", (), (), 8)))
+
+    def test_definition_diagnostics(self):
         for source, line in [
-            ("a report is,\nreturn", 1),
-            ("a report is,\n    a title\nreturn", 2),
-            ("a report is,\n    a title (string)\n    score (number)\nreturn", 2),
-            ("a report is,\n    a title (string),\n    title (number)\nreturn", 3),
-            ("a report is,\n    results (list of findings)\nreturn", 2),
-            ("a report is,\n    score (number)\na report is,\n    title (string)\nreturn", 3),
-            ("an item is,\n\tname (string)\nreturn", 2),
-            ("a string is,\n    name (string)\nreturn", 1),
+            ("---\ntype: Report\ntitle: str", 1),
+            ("---\nclass: Report\n---", 2),
+            ("---\ntype: Number\n---", 2),
+            ("---\ntype: Report\n title: str\n---", 3),
+            ("---\ntype: Report\ntitle:\n---", 3),
+            ("---\ntype: Report\ntitle: Report\ntitle: str\n---", 4),
+            ("---\ntype: Report\nresults: list[Finding]\n---", 3),
+            ("---\ntype: Report\n---\n---\ntype: Report\n---", 5),
+            ("---\nfunction: review\n---\n---\nfunction: review\n---", 5),
+            ("---\nfunction: review\n    draft: str\n---", 3),
+            ("---\nfunction: review\nparameters:\n\tdraft: str\n---", 4),
+            ("---\nfunction: review\nreturns:\n    draft: Missing\n---", 4),
+            ("---\nfunction: review\nreturns:\n    x: str\n    x: bool\n---", 5),
+            ("---\nfunction: review\nreturns:\nreturns:\n---", 4),
             ("given a draft (unknown)\nreturn", 1),
             ("given (number)\nreturn", 1),
-            ("given data\na report is,\n    title (string)\nreturn", 2),
-            ("if active,\n    a report is,\n        title (string)\nreturn", 2),
+            ("given data\n---\ntype: Report\n---", 2),
+            ("if active,\n    ---\n    type: Report\n    ---", 2),
+            ("a report is,\n    title (string)\nreturn", 1),
         ]:
             with self.subTest(source=source), self.assertRaises(ParseError) as caught:
                 parse(source)
