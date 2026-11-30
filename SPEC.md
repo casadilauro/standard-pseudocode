@@ -22,7 +22,7 @@ An incomplete sample advances to the next sample. A contaminated sample ends the
 
 ## Source and syntax
 
-- A document starts with optional record declarations, then optional top-level `given` lines, then at least one procedural statement. Givens provide initial context and retain their source order.
+- A document starts with optional type and function definitions, followed by optional top-level `given` lines and procedural statements. It must contain at least one definition or statement. Givens provide initial context and retain their source order.
 - Use LF or CRLF between physical lines. The final newline is optional. Blank lines and trailing whitespace are ignored. Source line numbers include blank lines.
 - Start at column 1. A block header ends with a comma and opens a nonempty body exactly four spaces deeper. A dedent closes one or more blocks. End of input closes all open blocks. Tabs are invalid in indentation.
 - Keywords are lowercase and match at the start of the instruction, after indentation, when followed by whitespace, a comma, a colon, or end of line. The two-word keywords are `or if` and `for each`. A bare `or` in keyword position is invalid. Write `otherwise,` for the fallback.
@@ -35,18 +35,26 @@ The editor’s **Grammar** tab displays the [standalone EBNF file](viewer/spe.eb
 
 ```ebnf
 (* Structured Procedural English v0 *)
-document  = { record }, { given }, block ;
-record    = article, " ", name, " is,", EOL, INDENT, field, { ",", EOL, field }, [ "," ], EOL, DEDENT ;
-field     = [ article, " " ], name, whitespace, annotation ;
+document  = definition, { definition }, { given }, [ block ] | { given }, block ;
+definition = fence, ( record | function ), fence ;
+fence     = "---", EOL ;
+record    = "type:", spaces, name, EOL, { field } ;
+function  = "function:", spaces, name, EOL, ( [ parameters ], [ returns ] | returns, parameters ) ;
+parameters = "parameters:", EOL, { "    ", field } ;
+returns    = "returns:", EOL, { "    ", field } ;
+field     = name, ":", spaces, type_name, EOL ;
+name      = ? ASCII letter or underscore, then zero or more ASCII letters, digits, or underscores ? ;
+spaces    = " ", { " " } ;
 given     = "given", whitespace, text, [ whitespace, annotation ], EOL ;
 annotation = "(", type_name, ")" ;
-type_name = "string" | "number" | "boolean" | name | "list of ", element ;
-element   = ? primitive or declared record name, optionally followed by s ? ;
-name      = identifier, { " ", identifier } ;
-article   = "a" | "an" ;
+type_name = element | "list[", element, "]" ;
+element   = ? primitive or type declared anywhere in this document ? ;
 block     = statement, { statement } ;
 statement = action | if_block | loop | loop_control | return ;
-action    = text, EOL ;
+action    = ( link | text ), EOL ;
+link      = "[", label, "](", spe_path, ")" ;
+label     = ? nonblank text without square brackets ? ;
+spe_path  = ? relative .spe path using forward slashes, without control characters, parentheses, backslash, colon, question mark, hash or surrounding whitespace ? ;
 if_block  = "if", whitespace, condition, suite, { or_if }, [ fallback ] ;
 or_if = "or if", whitespace, condition, suite ;
 fallback  = "otherwise", [ whitespace ], suite ;
@@ -67,9 +75,12 @@ EOL        = ? LF, CRLF, or end of input ? ;
    Start at column 1. INDENT adds four leading spaces after a block
    header. Each DEDENT removes one level, including at end of input. *)
 
-(* Names in annotations refer to primitives or records declared anywhere in
-   the document. Trim whitespace inside parentheses. A final parenthesized
-   suffix separated from the given description by whitespace is its type. *)
+(* Fences and definition headers start in column 1. Type fields are flush
+   left. Function fields are indented four spaces. Names are case-sensitive.
+   Primitives are str, Number and bool, with string, number and boolean as aliases.
+   A final parenthesized suffix separated from a given by whitespace is its type.
+   A whole-line subroutine link takes precedence over action text. Its target
+   is relative to the containing file and may be defined later. *)
 
 (* Use comma-ended headers and "otherwise," for the fallback.
    Test "if" and "or if" conditions in order, taking the first match.
@@ -88,31 +99,54 @@ EOL        = ? LF, CRLF, or end of input ? ;
    Bare "or" in keyword position is invalid. A line cannot end in a colon. *)
 ```
 
-## Records and inputs
+## Type and function definitions
 
 ```text
-a finding is,
-    a claim (string),
-    supporting quotes (list of strings)
+---
+function: review_draft
+parameters:
+    draft: Report
+returns:
+    findings: list[Finding]
+---
 
-a report is,
-    a title (string),
-    a confidence score (number),
-    results (list of findings)
+---
+type: Report
+title: str
+results: list[Finding]
+---
 
-given a draft (report)
+---
+type: Finding
+claim: str
+supporting_quotes: list[str]
+---
+
 given a baseline
 
 for each finding in the results of the draft,
     compare the finding with the baseline
-return the draft
+return the findings
 ```
 
-A record header starts with `a` or `an`. Its indented body contains one or more fields in declaration order. Separate fields with commas. The last comma is optional. The initial article on a field is optional and is omitted from its name, so `a confidence score (number)` declares `confidence score`.
+Each definition has its own pair of `---` lines at column 1. The first entry names its kind and identifier. A `type:` block lists its fields at column 1. A `function:` block can contain a `parameters:` mapping and a `returns:` mapping in either order. Indent their named fields by four spaces. A name alone is a valid definition, so a file can acquire a signature, fields and a body in separate edits.
 
-Record and field names consist of lowercase words separated by spaces. Each word matches `[a-z][a-z0-9-]*`. Record names are unique and field names are unique within each record. The primitive names `string`, `number`, and `boolean`, and the prefix `list of `, are reserved for types. An annotation can name a primitive, a declared record (including one declared later), or a homogeneous list of either. Use `list of findings` for elements of type `finding`. The singular spelling also works, for example `list of person`.
+Definition and field names match `[A-Za-z_][A-Za-z0-9_]*` and are case-sensitive. Type names are unique within the document, as are function names. Each mapping has unique keys. The `type` key names the record and is reserved in its field mapping.
 
-In a `given` line, a trailing parenthesized phrase separated by whitespace is a type annotation and must name a known type. The preceding description keeps its wording, including its article. An unannotated input has an unspecified type. The diagram shows annotations with the givens. Record declarations appear in the AST and produce no graph nodes. Actions, field references in prose, and return results remain opaque text.
+Use the primitives `str`, `Number` and `bool`, or their alternate spellings `string`, `number` and `boolean`. A field can name any type declared in the same file, including one declared later, or a homogeneous list such as `list[Finding]`. The primitive names and `list` are reserved type names. To migrate an older declaration, replace `a finding is,` with a fenced `type: Finding` block, rewrite `a claim (string),` as `claim: str`, and change `list of findings` to `list[Finding]`.
+
+A `given` introduces natural-language context. Its optional trailing type annotation uses parentheses, as in `given a previous draft (Report)`. The diagram shows function signatures and givens above the steps. Field references, action descriptions and return results are prose.
+
+## Linked subroutines
+
+```text
+[initialize the preliminary investigation tree with an empty root](02-01-initialize-study-tree.typed.spe)
+for each stage,
+    [search the stage tree](stages/search.spe)
+return the experiment log
+```
+
+Write a subroutine link as a whole action line at any statement indentation. Its label describes the step, and its path identifies a `.spe` file relative to the containing file. A `.typed.spe` file uses the same grammar. Parsing each file independently lets a caller refer to an unwritten subroutine. A linked action has the same successor as a plain action. Opening its diagram node in Studio lets the reader inspect the subroutine.
 
 ## Control flow
 
@@ -139,11 +173,12 @@ The editor’s AST view serializes the parsed document as JSON. Each object has 
 
 | Type | Fields in addition to `type` |
 | --- | --- |
-| `Document` | `records`, `given`, `body` |
+| `Document` | `records`, `functions`, `given`, `body` |
 | `Record` | `name`, `fields`, `line` |
+| `Function` | `name`, `parameters`, `returns`, `line` |
 | `Field` | `name`, `annotation`, `line` |
 | `Given` | `text`, `annotation` (type text or `null`), `line` |
-| `Action` | `text`, `line` |
+| `Action` | `text` (the label for a linked step), `line`, `target` (relative path or `null`) |
 | `If` | `condition`, `line`, `body`, `or_branches` (ordered `Or` nodes), `otherwise` (an `Otherwise` node or `null`) |
 | `Or` | `condition`, `line`, `body` |
 | `Otherwise` | `line`, `body` |
@@ -168,6 +203,8 @@ The only branching primitive in the graph is a decision with two destinations, Y
 
 The editor’s **Graph** view shows the compiler output consumed by the diagram. `entry` identifies the first node, and each edge’s `id` identifies its destination in `nodes`. A decision’s `test` is either a `condition` with the source text or a `nextItem` with the item description. Each `nextItem` decision takes the next item of its own loop on Yes. The top-level node types are `Decision`, `Action`, and `Return`.
 
+A definitions-only file has `entry: null` and an empty `nodes` array. A linked action carries its relative `target` into the graph.
+
 | Structured construct | Lowered flow |
 | --- | --- |
 | `While` | Test the condition. Yes enters the body. No goes to the continuation after the loop. |
@@ -190,7 +227,7 @@ Line 5’s Yes edge implements the `continue` on line 6. Line 7’s Yes edge imp
 
 ## Diagram
 
-The diagram lists givens as context. Its reachable control-flow nodes are actions, decisions, and returns. Each action refers to its source occurrence. Two paths that resume at the same instruction point to one node. Two separately written actions with identical wording remain distinct.
+The diagram lists function signatures and givens as context. Its reachable control-flow nodes are actions, decisions, and returns. Each action refers to its source occurrence. Two paths that resume at the same instruction point to one node. Two separately written actions with identical wording remain distinct.
 
 The editor draws an `if` chain as a vertical sequence of pastel yellow diamonds. A matching branch body usually appears to the right. When a nested `leave` needs the left-hand exit line, the editor can place the body below its guard and route the guard’s No path around it on the right. A branch that returns ends at its own rounded terminal.
 

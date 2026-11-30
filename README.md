@@ -24,20 +24,47 @@ nodes and their destinations, or **Grammar** for the current EBNF. The preview
 shows the last successful parse. Edits live in the current
 page and are lost on reload.
 
-Declare record types before the procedure and annotate any inputs that use them.
-Fields and inputs appear in the AST. The diagram lists the inputs above the steps.
+Start a procedure with plain steps. When a step deserves its own file, wrap it
+in a Markdown link. The target can be written later.
 
 ```text
-a report is,
-    a title (string),
-    a confidence score (number)
-
-given a draft (report)
-given a baseline
-
-compare the draft with the baseline
-return the draft
+[initialize the preliminary investigation tree with an empty root](02-01-initialize-study-tree.typed.spe)
+for each stage,
+    [search the stage tree](02-02-search-stage-tree.spe)
+return the experiment log
 ```
+
+Give a subroutine a signature or describe its data with a separate `---` block
+for each definition. A file can contain just these blocks until you add steps.
+
+```text
+---
+function: initialize_study_tree
+parameters:
+    proposal: ResearchProposal
+    run_seed: Number
+returns:
+    tree: ExperimentTree
+---
+
+---
+type: ResearchProposal
+title: str
+experiments: list[str]
+---
+
+---
+type: ExperimentTree
+proposal: ResearchProposal
+---
+```
+
+With Studio running from this repository, [open the study flow](http://127.0.0.1:8000/?file=examples/02-run-study.spe).
+Select its first diagram step to open the typed initializer in a new tab. The
+remaining links open blank drafts until their files exist. To open your own
+flow, start Studio from your procedure directory and use `/?file=path/to/flow.spe`.
+Subroutine paths resolve relative to their containing file. Save your work in
+the corresponding `.spe` files with your text editor.
 
 Use `or if <condition>,` to test another condition if the earlier ones failed.
 Only the first matching branch runs. An optional final `otherwise,` handles the

@@ -1,16 +1,24 @@
 (* Structured Procedural English v0 *)
-document  = { record }, { given }, block ;
-record    = article, " ", name, " is,", EOL, INDENT, field, { ",", EOL, field }, [ "," ], EOL, DEDENT ;
-field     = [ article, " " ], name, whitespace, annotation ;
+document  = definition, { definition }, { given }, [ block ] | { given }, block ;
+definition = fence, ( record | function ), fence ;
+fence     = "---", EOL ;
+record    = "type:", spaces, name, EOL, { field } ;
+function  = "function:", spaces, name, EOL, ( [ parameters ], [ returns ] | returns, parameters ) ;
+parameters = "parameters:", EOL, { "    ", field } ;
+returns    = "returns:", EOL, { "    ", field } ;
+field     = name, ":", spaces, type_name, EOL ;
+name      = ? ASCII letter or underscore, then zero or more ASCII letters, digits, or underscores ? ;
+spaces    = " ", { " " } ;
 given     = "given", whitespace, text, [ whitespace, annotation ], EOL ;
 annotation = "(", type_name, ")" ;
-type_name = "string" | "number" | "boolean" | name | "list of ", element ;
-element   = ? primitive or declared record name, optionally followed by s ? ;
-name      = identifier, { " ", identifier } ;
-article   = "a" | "an" ;
+type_name = element | "list[", element, "]" ;
+element   = ? primitive or type declared anywhere in this document ? ;
 block     = statement, { statement } ;
 statement = action | if_block | loop | loop_control | return ;
-action    = text, EOL ;
+action    = ( link | text ), EOL ;
+link      = "[", label, "](", spe_path, ")" ;
+label     = ? nonblank text without square brackets ? ;
+spe_path  = ? relative .spe path using forward slashes, without control characters, parentheses, backslash, colon, question mark, hash or surrounding whitespace ? ;
 if_block  = "if", whitespace, condition, suite, { or_if }, [ fallback ] ;
 or_if = "or if", whitespace, condition, suite ;
 fallback  = "otherwise", [ whitespace ], suite ;
@@ -31,9 +39,12 @@ EOL        = ? LF, CRLF, or end of input ? ;
    Start at column 1. INDENT adds four leading spaces after a block
    header. Each DEDENT removes one level, including at end of input. *)
 
-(* Names in annotations refer to primitives or records declared anywhere in
-   the document. Trim whitespace inside parentheses. A final parenthesized
-   suffix separated from the given description by whitespace is its type. *)
+(* Fences and definition headers start in column 1. Type fields are flush
+   left. Function fields are indented four spaces. Names are case-sensitive.
+   Primitives are str, Number and bool, with string, number and boolean as aliases.
+   A final parenthesized suffix separated from a given by whitespace is its type.
+   A whole-line subroutine link takes precedence over action text. Its target
+   is relative to the containing file and may be defined later. *)
 
 (* Use comma-ended headers and "otherwise," for the fallback.
    Test "if" and "or if" conditions in order, taking the first match.
