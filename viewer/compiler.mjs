@@ -1,5 +1,6 @@
 // Build each block backwards so a leave can point straight at the step after its loop.
 export function lowerControlFlow(body) {
+  if (!body.length) return {entry: null, nodes: []};
   const end = {id: 0};
   const nodes = new Map([[0, {id: 0, type: "Return", text: "return", lane: 0, edges: []}]]);
   const loopExits = new Map();
@@ -59,7 +60,9 @@ export function lowerControlFlow(body) {
         const text = node.result ? "return " + node.result : "return";
         nodes.set(id, {id, type: "Return", text, lane, edges: []});
       } else if (node.type === "Action") {
-        nodes.set(id, {id, type: "Action", text: node.text, lane, edges: [next]});
+        const action = {id, type: "Action", text: node.text, lane, edges: [next]};
+        if (node.target) action.target = node.target;
+        nodes.set(id, action);
       } else {
         throw new TypeError(`Unknown statement type at line ${id}: ${node.type}`);
       }

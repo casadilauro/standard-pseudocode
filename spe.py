@@ -39,6 +39,7 @@ class Function:
 class Action:
     text: str
     line: int
+    target: str | None = None
 
 
 @dataclass(frozen=True)
@@ -125,6 +126,8 @@ IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
 DEFINITION = re.compile(rf"(type|function): +({IDENTIFIER})")
 FIELD = re.compile(rf"({IDENTIFIER}): +(.+)")
 OLD_RECORD = re.compile(r"(?:a|an) [a-z][a-z0-9 -]* is,")
+LINK = re.compile(r"\[([^\[\]]*)\]\(([^()]*)\)")
+SPE_PATH = re.compile(r"(?!/)[^\\:?#\x00-\x1f]+\.spe")
 PRIMITIVES = {"str", "Number", "bool", "string", "number", "boolean"}
 
 
@@ -303,7 +306,16 @@ def parse(source: str) -> Document:
                 check_type(annotation, number, raw.rindex("(") + 2)
             context.append(Given(text, number, annotation))
         else:
-            body.append(Action(line, number))
+            link = LINK.fullmatch(line)
+            if link:
+                label, target = link.groups()
+                if not label.strip():
+                    raise ParseError(number, column + 1, "Give this subroutine step a description.")
+                if not SPE_PATH.fullmatch(target) or target != target.strip():
+                    raise ParseError(number, column + link.start(2), "Link to a relative .spe file.")
+                body.append(Action(label, number, target))
+            else:
+                body.append(Action(line, number))
     while parents:
         close_block()
     if not body and not (records or functions):

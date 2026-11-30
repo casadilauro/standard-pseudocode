@@ -68,10 +68,20 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(parse(source + "\r\n"), expected)
 
     def test_ordinary_text(self):
-        for action in ("returning samples", "write: two words", "check <input> & output",
+        for action in ("returning samples", "write: two words", "check <input> & output", "check [a] and [b]",
                        "observe while waiting", "whileaway", "continued sampling", "ask whether to continue"):
             with self.subTest(action=action):
                 self.assertEqual(parse(action), Document((), (Action(action, 1),)))
+
+    def test_subroutine_links_leave_the_callee_undefined(self):
+        path = "../stages/02-01-initialize-study-tree.typed.spe"
+        doc = parse(f"for each stage,\n    [initialize the tree]({path})\nreturn the tree")
+        self.assertEqual(doc.body[0].body, (Action("initialize the tree", 2, path),))
+        for target in ("", "/root.spe", "https://example.org/x.spe", r"..\remote.spe", "data.json"):
+            with self.subTest(target=target), self.assertRaisesRegex(ParseError, "relative .spe"):
+                parse(f"[visit]({target})")
+        with self.assertRaisesRegex(ParseError, "description"):
+            parse("[](nested.spe)")
 
     def test_nested_if_and_dedent(self):
         source = (

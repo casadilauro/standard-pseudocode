@@ -7,6 +7,14 @@ import {buildGraph, layoutFlowchart} from "../viewer/flowchart.mjs";
 const action = (line, text) => ({type: "Action", line, text});
 const leave = (line, target_line) => ({type: "Leave", line, target_line});
 
+test("definition-only files have no entry, and linked actions keep their target and successor", () => {
+  assert.deepEqual(lowerControlFlow([]), {entry: null, nodes: []});
+  const linked = {...action(3, "search the stage tree"), target: "stages/search.typed.spe"};
+  const graph = lowerControlFlow([{type: "ForEach", line: 2, item: "stage", body: [linked]}]);
+  assert.deepEqual(graph.nodes[1], {id: 3, type: "Action", text: linked.text, target: linked.target,
+    lane: 0, edges: [{id: 2}]});
+});
+
 test("a revision branch can leave or repeat beside a fallback containing its own loop", () => {
   const graph = buildGraph([{type: "ForEach", line: 1, item: "revision", body: [
     {type: "If", line: 2, condition: "ICML", body: [
