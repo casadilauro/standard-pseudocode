@@ -23,7 +23,7 @@ class ParserTests(unittest.TestCase):
                               Field("results", "list[Finding]", 13)), 10),
             Record("Finding", (Field("accepted", "bool", 17), Field("tags", "list[str]", 18)), 16),
         ))
-        self.assertEqual(doc.given, (Given("a baseline", 20), Given("previous results", 21, "list[Finding]")))
+        self.assertEqual(doc.given, (Given("a baseline", 20), Given("previous results (list[Finding])", 21)))
         self.assertEqual(doc.body, (Return(22, "the draft"),))
 
     def test_definitions_can_be_sketches_without_a_body(self):
@@ -48,15 +48,18 @@ class ParserTests(unittest.TestCase):
             ("---\nfunction: review\nreturns:\n    draft: Missing\n---", 4),
             ("---\nfunction: review\nreturns:\n    x: str\n    x: bool\n---", 5),
             ("---\nfunction: review\nreturns:\nreturns:\n---", 4),
-            ("given a draft (unknown)\nreturn", 1),
-            ("given (number)\nreturn", 1),
             ("given data\n---\ntype: Report\n---", 2),
             ("if active,\n    ---\n    type: Report\n    ---", 2),
             ("a report is,\n    title (string)\nreturn", 1),
+            ("a thing is,\n    name, type", 1),
         ]:
             with self.subTest(source=source), self.assertRaises(ParseError) as caught:
                 parse(source)
             self.assertEqual(caught.exception.line, line)
+
+    def test_given_parentheses_are_prose(self):
+        given, = parse("given the sample (before calibration)\nreturn").given
+        self.assertEqual(vars(given), {"text": "the sample (before calibration)", "line": 1})
 
     def test_sequential_document(self):
         source = "given a baseline\r\ngiven café data\r\n  \r\nask if α  changed  \r\nrecord it"

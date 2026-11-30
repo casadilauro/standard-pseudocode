@@ -34,8 +34,10 @@ for each stage,
 return the experiment log
 ```
 
-Give a subroutine a signature or describe its data with a separate `---` block
-for each definition. A file can contain just these blocks until you add steps.
+Declare types and function signatures only in frontmatter, with a separate
+`---` block for each definition. Put typed inputs under `parameters:` and use
+`given` for plain-language context. A file can contain just the definitions
+until you add steps.
 
 ```text
 ---

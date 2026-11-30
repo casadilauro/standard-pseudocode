@@ -10,7 +10,6 @@ import re
 class Given:
     text: str
     line: int
-    annotation: str | None = None
 
 
 @dataclass(frozen=True)
@@ -185,16 +184,14 @@ def parse(source: str) -> Document:
     types = PRIMITIVES.union(record.name for record in records)
     annotations = types | {f"list[{name}]" for name in types}
 
-    def check_type(annotation: str, line: int, column: int):
-        if annotation not in annotations:
-            raise ParseError(line, column, f"Expected a primitive, declared type, or list[Type]. Got ‘{annotation}’.")
-
     field_groups = [record.fields for record in records]
     field_groups.extend(group for fn in functions for group in (fn.parameters, fn.returns))
     for group in field_groups:
         for field in group:
-            column = len(lines[field.line - 1].rstrip()) - len(field.annotation) + 1
-            check_type(field.annotation, field.line, column)
+            if field.annotation not in annotations:
+                column = len(lines[field.line - 1].rstrip()) - len(field.annotation) + 1
+                raise ParseError(field.line, column,
+                                 f"Expected a primitive, declared type, or list[Type]. Got ‘{field.annotation}’.")
     context = []
     body = []
     parents = []
@@ -295,16 +292,7 @@ def parse(source: str) -> Document:
                 raise ParseError(number, column, "Place initial context before the first statement.")
             if len(line) == 5 or not line[5].isspace():
                 raise ParseError(number, 6, "Add a space and some context after ‘given’.")
-            text = line[5:].lstrip()
-            annotation = None
-            suffix = re.search(r"(?:^|\s)\(([^()]*)\)$", text)
-            if suffix:
-                text = text[:suffix.start()].rstrip()
-                if not text:
-                    raise ParseError(number, column + line.index("("), "Name the input before its type.")
-                annotation = suffix[1].strip()
-                check_type(annotation, number, raw.rindex("(") + 2)
-            context.append(Given(text, number, annotation))
+            context.append(Given(line[5:].lstrip(), number))
         else:
             link = LINK.fullmatch(line)
             if link:

@@ -47,9 +47,9 @@ async function update(version) {
       item.textContent = `${fn.name}(${fields(fn.parameters)})` + (fn.returns.length ? " → " + fields(fn.returns) : "");
       givens.append(item);
     }
-    for (const {text, annotation} of result.given) {
+    for (const {text} of result.given) {
       const item = document.createElement("li");
-      item.textContent = annotation ? `${text} (${annotation})` : text;
+      item.textContent = text;
       givens.append(item);
     }
     document.querySelector("#givens").replaceChildren(givens);

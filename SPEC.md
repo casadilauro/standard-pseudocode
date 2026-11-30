@@ -45,8 +45,7 @@ returns    = "returns:", EOL, { "    ", field } ;
 field     = name, ":", spaces, type_name, EOL ;
 name      = ? ASCII letter or underscore, then zero or more ASCII letters, digits, or underscores ? ;
 spaces    = " ", { " " } ;
-given     = "given", whitespace, text, [ whitespace, annotation ], EOL ;
-annotation = "(", type_name, ")" ;
+given     = "given", whitespace, text, EOL ;
 type_name = element | "list[", element, "]" ;
 element   = ? primitive or type declared anywhere in this document ? ;
 block     = statement, { statement } ;
@@ -78,7 +77,6 @@ EOL        = ? LF, CRLF, or end of input ? ;
 (* Fences and definition headers start in column 1. Type fields are flush
    left. Function fields are indented four spaces. Names are case-sensitive.
    Primitives are str, Number and bool, with string, number and boolean as aliases.
-   A final parenthesized suffix separated from a given by whitespace is its type.
    A whole-line subroutine link takes precedence over action text. Its target
    is relative to the containing file and may be defined later. *)
 
@@ -133,9 +131,9 @@ Each definition has its own pair of `---` lines at column 1. The first entry nam
 
 Definition and field names match `[A-Za-z_][A-Za-z0-9_]*` and are case-sensitive. Type names are unique within the document, as are function names. Each mapping has unique keys. The `type` key names the record and is reserved in its field mapping.
 
-Use the primitives `str`, `Number` and `bool`, or their alternate spellings `string`, `number` and `boolean`. A field can name any type declared in the same file, including one declared later, or a homogeneous list such as `list[Finding]`. The primitive names and `list` are reserved type names. To migrate an older declaration, replace `a finding is,` with a fenced `type: Finding` block, rewrite `a claim (string),` as `claim: str`, and change `list of findings` to `list[Finding]`.
+Use the primitives `str`, `Number` and `bool`, or their alternate spellings `string`, `number` and `boolean`. A field can name any type declared in the same file, including one declared later, or a homogeneous list such as `list[Finding]`. The primitive names and `list` are reserved type names.
 
-A `given` introduces natural-language context. Its optional trailing type annotation uses parentheses, as in `given a previous draft (Report)`. The diagram shows function signatures and givens above the steps. Field references, action descriptions and return results are prose.
+Types appear only in frontmatter. Declare typed inputs under `parameters:` and typed outputs under `returns:`. A `given` line provides context in prose and preserves parentheses, as in `given the sample (before calibration)`. The diagram shows function signatures and givens above the steps.
 
 ## Linked subroutines
 
@@ -177,7 +175,7 @@ The editor’s AST view serializes the parsed document as JSON. Each object has 
 | `Record` | `name`, `fields`, `line` |
 | `Function` | `name`, `parameters`, `returns`, `line` |
 | `Field` | `name`, `annotation`, `line` |
-| `Given` | `text`, `annotation` (type text or `null`), `line` |
+| `Given` | `text`, `line` |
 | `Action` | `text` (the label for a linked step), `line`, `target` (relative path or `null`) |
 | `If` | `condition`, `line`, `body`, `or_branches` (ordered `Or` nodes), `otherwise` (an `Otherwise` node or `null`) |
 | `Or` | `condition`, `line`, `body` |
