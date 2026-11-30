@@ -1,0 +1,52 @@
+(* Structured Procedural English v0 *)
+document  = { record }, { given }, block ;
+record    = article, " ", name, " is,", EOL, INDENT, field, { ",", EOL, field }, [ "," ], EOL, DEDENT ;
+field     = [ article, " " ], name, whitespace, annotation ;
+given     = "given", whitespace, text, [ whitespace, annotation ], EOL ;
+annotation = "(", type_name, ")" ;
+type_name = "string" | "number" | "boolean" | name | "list of ", element ;
+element   = ? primitive or declared record name, optionally followed by s ? ;
+name      = identifier, { " ", identifier } ;
+article   = "a" | "an" ;
+block     = statement, { statement } ;
+statement = action | if_block | loop | loop_control | return ;
+action    = text, EOL ;
+if_block  = "if", whitespace, condition, suite, { or_if }, [ fallback ] ;
+or_if = "or if", whitespace, condition, suite ;
+fallback  = "otherwise", [ whitespace ], suite ;
+loop      = ( "while", whitespace, condition | "for each", whitespace, item ), [ " as ", loop_name ], suite ;
+item      = ? nonempty item description, e.g. "sample" or "sample in the batch" ? ;
+suite     = ",", EOL, INDENT, block, DEDENT ;
+loop_control = ( "leave" | "continue" ), [ " the ", loop_name ], EOL ;
+return       = "return", [ whitespace, text ], EOL ;
+loop_name  = identifier, " loop" ;
+identifier = ? lowercase ASCII letter followed by zero or more lowercase letters, digits, or hyphens ? ;
+
+whitespace = ? one or more whitespace characters within a line ? ;
+text       = ? nonempty line content starting in a non-whitespace character ? ;
+condition  = ? nonempty text up to the final comma, trimmed at both ends ? ;
+EOL        = ? LF, CRLF, or end of input ? ;
+
+(* Ignore blank lines and trailing whitespace.
+   Start at column 1. INDENT adds four leading spaces after a block
+   header. Each DEDENT removes one level, including at end of input. *)
+
+(* Names in annotations refer to primitives or records declared anywhere in
+   the document. Trim whitespace inside parentheses. A final parenthesized
+   suffix separated from the given description by whitespace is its type. *)
+
+(* Use comma-ended headers and "otherwise," for the fallback.
+   Test "if" and "or if" conditions in order, taking the first match.
+   While tests before each iteration and enters on true.
+   For each takes the next item on each visit and exits when none remain. *)
+
+(* A matching trailing " as <identifier> loop" in a loop header
+   is its name and is excluded from the condition or item description.
+   Bare leave and continue target the nearest enclosing loop.
+   A named form targets an enclosing loop with that exact name.
+   Leave exits the loop. Continue starts the next iteration.
+   Nested loops must have distinct names when named. *)
+
+(* At the start of a line, a keyword followed by whitespace,
+   a comma, a colon, or end of line takes precedence over action text.
+   Bare "or" in keyword position is invalid. A line cannot end in a colon. *)

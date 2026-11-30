@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
+  <title>SPE Studio</title>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="editor.js" type="module"></script>
+</head>
+<body>
+  <header><div class="brand"><span class="mark" aria-hidden="true">↳</span><h1>SPE Studio</h1></div>
+    <span class="language">Structured Procedural English</span>
+  </header>
+  <main>
+    <section class="editor">
+      <div class="heading"><h2><label for="source">Procedure source</label></h2><span class="extension">.spe</span></div>
+      <textarea id="source" spellcheck="false" aria-describedby="hint">given a research question
+given a baseline
+
+prepare the experiment
+while comparisons remain,
+    run the next comparison
+    if the comparison failed,
+        leave
+    otherwise,
+        compare the result with the baseline
+record the findings</textarea>
+      <p id="hint">Place record declarations and <code>given</code> inputs before the steps. Indent blocks by four spaces.</p>
+      <p id="status" role="status">Reading source…</p>
+    </section>
+    <section class="preview">
+      <div class="heading views">
+        <h2>Preview</h2>
+        <fieldset id="views" aria-label="Preview view">
+          <label><input type="radio" name="view" value="diagram" checked>Diagram</label>
+          <label><input type="radio" name="view" value="ast">AST</label>
+          <label><input type="radio" name="view" value="graph">Graph</label>
+          <label><input type="radio" name="view" value="grammar">Grammar</label>
+        </fieldset>
+      </div>
+      <div class="canvas" id="diagram">
+        <div id="context" hidden><h3>Initial context</h3><ul id="givens"></ul></div>
+        <div id="flow" hidden></div>
+      </div>
+      <pre id="ast" aria-label="Parsed abstract syntax tree" hidden>Waiting for a valid procedure.</pre>
+      <pre id="graph" aria-label="Lowered control-flow graph" hidden>Waiting for a valid procedure.</pre>
+      <pre id="grammar" aria-label="Grammar in EBNF" hidden>Loading grammar…</pre>
+    </section>
+  </main>
+</body>
+</html>

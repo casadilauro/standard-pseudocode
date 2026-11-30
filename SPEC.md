@@ -1,0 +1,236 @@
+# Structured Procedural English v0
+
+Structured Procedural English (SPE) describes a procedure as one instruction per line. The keywords and indentation determine control flow. Actions, conditions, item descriptions, and results are opaque text. This specification covers the language, its source AST, and its control-flow diagram. Jump to the [complete EBNF grammar](#complete-ebnf-grammar).
+
+## A procedure in v0
+
+```text
+given a batch of samples
+given a baseline
+
+for each sample in the batch,
+    if the sample is incomplete,
+        continue
+    or if the sample is contaminated,
+        leave
+    otherwise,
+        compare the sample with the baseline
+record the findings
+```
+
+An incomplete sample advances to the next sample. A contaminated sample ends the loop. All other samples reach the comparison. An empty batch, an exhausted batch, and an early exit all reach the same `record the findings` instruction. Finishing that step reaches the implicit return.
+
+## Source and syntax
+
+- A document starts with optional record declarations, then optional top-level `given` lines, then at least one procedural statement. Givens provide initial context and retain their source order.
+- Use LF or CRLF between physical lines. The final newline is optional. Blank lines and trailing whitespace are ignored. Source line numbers include blank lines.
+- Start at column 1. A block header ends with a comma and opens a nonempty body exactly four spaces deeper. A dedent closes one or more blocks. End of input closes all open blocks. Tabs are invalid in indentation.
+- Keywords are lowercase and match at the start of the instruction, after indentation, when followed by whitespace, a comma, a colon, or end of line. The two-word keywords are `or if` and `for each`. A bare `or` in keyword position is invalid. Write `otherwise,` for the fallback.
+- Free text extends to the end of its line or to a header’s final comma. Preserve internal spacing, punctuation, and case. A final colon is invalid. For example, `record result: pending` is an action, and `if the sample is small, stale, or incomplete,` has one condition.
+- An ordinary action occupies one line. In `ask if another comparison would help`, the embedded `if` belongs to the action text. One imperative per action is a writing convention.
+
+## Complete EBNF grammar
+
+The editor’s **Grammar** tab displays the [standalone EBNF file](viewer/spe.ebnf).
+
+```ebnf
+(* Structured Procedural English v0 *)
+document  = { record }, { given }, block ;
+record    = article, " ", name, " is,", EOL, INDENT, field, { ",", EOL, field }, [ "," ], EOL, DEDENT ;
+field     = [ article, " " ], name, whitespace, annotation ;
+given     = "given", whitespace, text, [ whitespace, annotation ], EOL ;
+annotation = "(", type_name, ")" ;
+type_name = "string" | "number" | "boolean" | name | "list of ", element ;
+element   = ? primitive or declared record name, optionally followed by s ? ;
+name      = identifier, { " ", identifier } ;
+article   = "a" | "an" ;
+block     = statement, { statement } ;
+statement = action | if_block | loop | loop_control | return ;
+action    = text, EOL ;
+if_block  = "if", whitespace, condition, suite, { or_if }, [ fallback ] ;
+or_if = "or if", whitespace, condition, suite ;
+fallback  = "otherwise", [ whitespace ], suite ;
+loop      = ( "while", whitespace, condition | "for each", whitespace, item ), [ " as ", loop_name ], suite ;
+item      = ? nonempty item description, e.g. "sample" or "sample in the batch" ? ;
+suite     = ",", EOL, INDENT, block, DEDENT ;
+loop_control = ( "leave" | "continue" ), [ " the ", loop_name ], EOL ;
+return       = "return", [ whitespace, text ], EOL ;
+loop_name  = identifier, " loop" ;
+identifier = ? lowercase ASCII letter followed by zero or more lowercase letters, digits, or hyphens ? ;
+
+whitespace = ? one or more whitespace characters within a line ? ;
+text       = ? nonempty line content starting in a non-whitespace character ? ;
+condition  = ? nonempty text up to the final comma, trimmed at both ends ? ;
+EOL        = ? LF, CRLF, or end of input ? ;
+
+(* Ignore blank lines and trailing whitespace.
+   Start at column 1. INDENT adds four leading spaces after a block
+   header. Each DEDENT removes one level, including at end of input. *)
+
+(* Names in annotations refer to primitives or records declared anywhere in
+   the document. Trim whitespace inside parentheses. A final parenthesized
+   suffix separated from the given description by whitespace is its type. *)
+
+(* Use comma-ended headers and "otherwise," for the fallback.
+   Test "if" and "or if" conditions in order, taking the first match.
+   While tests before each iteration and enters on true.
+   For each takes the next item on each visit and exits when none remain. *)
+
+(* A matching trailing " as <identifier> loop" in a loop header
+   is its name and is excluded from the condition or item description.
+   Bare leave and continue target the nearest enclosing loop.
+   A named form targets an enclosing loop with that exact name.
+   Leave exits the loop. Continue starts the next iteration.
+   Nested loops must have distinct names when named. *)
+
+(* At the start of a line, a keyword followed by whitespace,
+   a comma, a colon, or end of line takes precedence over action text.
+   Bare "or" in keyword position is invalid. A line cannot end in a colon. *)
+```
+
+## Records and inputs
+
+```text
+a finding is,
+    a claim (string),
+    supporting quotes (list of strings)
+
+a report is,
+    a title (string),
+    a confidence score (number),
+    results (list of findings)
+
+given a draft (report)
+given a baseline
+
+for each finding in the results of the draft,
+    compare the finding with the baseline
+return the draft
+```
+
+A record header starts with `a` or `an`. Its indented body contains one or more fields in declaration order. Separate fields with commas. The last comma is optional. The initial article on a field is optional and is omitted from its name, so `a confidence score (number)` declares `confidence score`.
+
+Record and field names consist of lowercase words separated by spaces. Each word matches `[a-z][a-z0-9-]*`. Record names are unique and field names are unique within each record. The primitive names `string`, `number`, and `boolean`, and the prefix `list of `, are reserved for types. An annotation can name a primitive, a declared record (including one declared later), or a homogeneous list of either. Use `list of findings` for elements of type `finding`. The singular spelling also works, for example `list of person`.
+
+In a `given` line, a trailing parenthesized phrase separated by whitespace is a type annotation and must name a known type. The preceding description keeps its wording, including its article. An unannotated input has an unspecified type. The diagram shows annotations with the givens. Record declarations appear in the AST and produce no graph nodes. Actions, field references in prose, and return results remain opaque text.
+
+## Control flow
+
+| Source form | Meaning |
+| --- | --- |
+| `if <condition>,` | Test the condition. On Yes, take its body. On No, try the next alternative. |
+| `or if <condition>,` | Test this condition only if all earlier conditions failed. |
+| `otherwise,` | Take this body when all conditions in the chain failed. |
+| `while <condition>,` | Test before each iteration. Yes enters the body. No exits the loop. |
+| `for each <item description>,` | Take the next item and enter the body. Exit when no items remain. An empty collection skips the body. |
+| `leave` | Jump to the continuation immediately after the target loop. |
+| `continue` | Skip the rest of the iteration. Recheck the target `while` condition or advance to the next `for each` item. |
+| `return` or `return <result>` | End the entire procedure immediately on this path, optionally with the given result text. |
+
+An `if` can have zero or more `or if` branches and one optional final `otherwise`. The alternatives must immediately follow their chain at the same indentation, allowing blank lines. Only the first matching body runs. A completed branch rejoins the sequence after the chain. If every condition fails and there is no fallback, control proceeds directly there.
+
+A loop body that finishes normally starts the next iteration. Bare `leave` and `continue` target the nearest enclosing loop. To target an outer loop, add a name to its header, as in `for each sample in the batch as sample loop,`, and write `leave the sample loop` or `continue the sample loop` within it. The same forms work with `while`.
+
+The optional name suffix is the final phrase ` as <identifier> loop` before the header comma. The identifier matches `[a-z][a-z0-9-]*`. A name must be unique among currently enclosing loops and can be reused in a disjoint block. A named transfer must match an enclosing loop exactly. Both transfer forms require an enclosing loop.
+
+## Structured intermediate representation (source AST)
+
+The editor’s AST view serializes the parsed document as JSON. Each object has a `type` field. Every instruction and branch header carries its one-based source `line`. A body is an ordered array of statements.
+
+| Type | Fields in addition to `type` |
+| --- | --- |
+| `Document` | `records`, `given`, `body` |
+| `Record` | `name`, `fields`, `line` |
+| `Field` | `name`, `annotation`, `line` |
+| `Given` | `text`, `annotation` (type text or `null`), `line` |
+| `Action` | `text`, `line` |
+| `If` | `condition`, `line`, `body`, `or_branches` (ordered `Or` nodes), `otherwise` (an `Otherwise` node or `null`) |
+| `Or` | `condition`, `line`, `body` |
+| `Otherwise` | `line`, `body` |
+| `While` | `condition`, `line`, `body`, `name` |
+| `ForEach` | `item` (the whole item description), `line`, `body`, `name` |
+| `Leave`, `Continue` | `line`, `target_line` (the resolved loop header), `name` |
+| `Return` | `line`, `result` |
+
+An omitted name or result is `null`. A name includes the word `loop`, as in `sample loop`. A loop’s condition or item description excludes its name suffix. The AST preserves unreachable source statements. For example, line 6 of the opening procedure is represented by this node:
+
+```json
+{"type": "Continue", "line": 6, "target_line": 4, "name": null}
+```
+
+Syntax errors report a message and a one-based line and column. During an invalid edit, the editor retains the last successfully parsed AST and diagram.
+
+## Lowering to a control-flow graph
+
+The parser produces the structured AST. It resolves each `Leave` and `Continue` to its enclosing loop and records the target header in `target_line`. The next pass lowers that AST to a directed graph. The diagram renders this graph.
+
+The only branching primitive in the graph is a decision with two destinations, Yes and No. An `or if` is another decision reached through the preceding No edge. An `otherwise` supplies the final No destination. An action has one successor, and a return has none.
+
+The editor’s **Graph** view shows the compiler output consumed by the diagram. `entry` identifies the first node, and each edge’s `id` identifies its destination in `nodes`. A decision’s `test` is either a `condition` with the source text or a `nextItem` with the item description. Each `nextItem` decision takes the next item of its own loop on Yes. The top-level node types are `Decision`, `Action`, and `Return`.
+
+| Structured construct | Lowered flow |
+| --- | --- |
+| `While` | Test the condition. Yes enters the body. No goes to the continuation after the loop. |
+| `ForEach` | Check for another item. Yes takes that item and enters the body. No goes to the continuation after the loop. |
+| Normal completion of a loop body or a `Continue` targeting that loop | Point back to the loop decision. |
+| `Leave` | Point to the same continuation as the target loop’s No edge. |
+
+The table uses source lines to identify the graph nodes for the opening procedure.
+
+| Line | Graph node | Yes | No | Next |
+| --- | --- | --- | --- | --- |
+| 4 | Decision · another sample in the batch? | 5 | 11 | |
+| 5 | Decision · if the sample is incomplete | 4 | 7 | |
+| 7 | Decision · or if the sample is contaminated | 11 | 10 | |
+| 10 | Action · compare the sample with the baseline | | | 4 |
+| 11 | Action · record the findings | | | implicit return |
+| — | Implicit return | | | |
+
+Line 5’s Yes edge implements the `continue` on line 6. Line 7’s Yes edge implements the `leave` on line 8. Both repetition and shared destinations require edges that can refer to existing nodes.
+
+## Diagram
+
+The diagram lists givens as context. Its reachable control-flow nodes are actions, decisions, and returns. Each action refers to its source occurrence. Two paths that resume at the same instruction point to one node. Two separately written actions with identical wording remain distinct.
+
+The editor draws an `if` chain as a vertical sequence of pastel yellow diamonds. A matching branch body usually appears to the right. When a nested `leave` needs the left-hand exit line, the editor can place the body below its guard and route the guard’s No path around it on the right. A branch that returns ends at its own rounded terminal.
+
+Lowering retains the source span of each conditional arm and loop, along with the instruction reached on normal completion. The renderer measures these blocks from the inside out. A nested block reserves its side tracks before an enclosing block routes a jump around it. Paths to the same continuation can share a track. When separate paths must cross, a small break in one line distinguishes the crossing from a join.
+
+A `while` lowers to an `if <condition>` decision. A `for each` lowers to an `another <item description>?` decision. A path that repeats points back to that decision. If every path through the body leaves or returns, the diagram needs no arrow back. A `leave` joins the loop’s exit line on the left.
+
+Any path that falls off the end of the document reaches one shared implicit `return` terminal. Lowering adds this terminal to the graph when reachable. Every explicit return is a terminal with its own source line and no outgoing edge.
+
+## Reference procedure
+
+```text
+given a research question and a baseline
+given an initial comparison
+given an experiment budget and a repair budget
+
+while a comparison exists and experiments remain,
+    ask the model to write the code for the comparison
+    check the code changes
+    run the experiment
+    record the result
+
+    while the experiment failed and repairs remain,
+        ask the model to repair the code using the latest error
+        check the code changes
+        run the experiment
+        record the result
+
+    if the experiment still failed,
+        leave
+
+    ask the model to compare the measurements with the baseline
+    ask the model if another comparison can answer the research question
+
+    record the findings
+
+    if the model does not propose another comparison,
+        leave
+
+    use the proposed comparison as the next comparison
+```
+
+Both bare exits target the comparison loop. The repair loop has already ended at each exit.
