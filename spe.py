@@ -13,6 +13,13 @@ class Given:
 
 
 @dataclass(frozen=True)
+class Description:
+    name: str
+    text: str
+    line: int
+
+
+@dataclass(frozen=True)
 class Field:
     name: str
     annotation: str
@@ -108,6 +115,7 @@ class Document:
     body: tuple[Statement, ...]
     records: tuple[Record, ...] = ()
     functions: tuple[Function, ...] = ()
+    descriptions: tuple[Description, ...] = ()
 
 
 class ParseError(ValueError):
@@ -124,7 +132,7 @@ LOOP_NAME = re.compile(r"[a-z][a-z0-9-]* loop")
 IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
 DEFINITION = re.compile(rf"(type|function): +({IDENTIFIER})")
 FIELD = re.compile(rf"({IDENTIFIER}): +(.+)")
-OLD_RECORD = re.compile(r"(?:a|an) [a-z][a-z0-9 -]* is,")
+DESCRIPTION = re.compile(r"(?:a|an) (\S(?:.*\S)?) is,")
 LINK = re.compile(r"\[([^\[\]]*)\]\(([^()]*)\)")
 SPE_PATH = re.compile(r"(?!/)[^\\:?#\x00-\x1f]+\.spe")
 PRIMITIVES = {"str", "Number", "bool", "string", "number", "boolean"}
@@ -178,6 +186,22 @@ def read_definitions(lines: list[str]) -> tuple[list[Record], list[Function], in
     return records, functions, len(lines)
 
 
+def read_description(lines: list[str], header: int) -> tuple[str, int]:
+    start = header
+    while start < len(lines) and not lines[start].strip():
+        start += 1
+    if start == len(lines):
+        raise ParseError(header, len(lines[header - 1].rstrip()), "Add a description on the next line.")
+    if not lines[start][0].isspace():
+        return lines[start].rstrip(), start + 1
+    if not lines[start].startswith("    "):
+        raise ParseError(start + 1, 1, "Use four spaces to indent a multiline description.")
+    end = start + 1
+    while end < len(lines) and (lines[end].startswith("    ") or not lines[end].strip()):
+        end += 1
+    return "\n".join(raw[4:].rstrip() for raw in lines[start:end]).rstrip("\n"), end
+
+
 def parse(source: str) -> Document:
     lines = source.replace("\r\n", "\n").split("\n")
     records, functions, first_statement = read_definitions(lines)
@@ -193,6 +217,7 @@ def parse(source: str) -> Document:
                 raise ParseError(field.line, column,
                                  f"Expected a primitive, declared type, or list[Type]. Got ‘{field.annotation}’.")
     context = []
+    descriptions = []
     body = []
     parents = []
     loops: dict[int, str | None] = {}
@@ -216,7 +241,9 @@ def parse(source: str) -> Document:
             parent.append(If(condition, header_line, tuple(body)))
         body = parent
 
-    for number in range(first_statement + 1, len(lines) + 1):
+    number = first_statement
+    while number < len(lines):
+        number += 1
         raw = lines[number - 1]
         line = raw.strip()
         if not line:
@@ -233,8 +260,13 @@ def parse(source: str) -> Document:
             close_block()
         if line == "---":
             raise ParseError(number, column, "Place frontmatter definitions at the top of the document, in column 1.")
-        if OLD_RECORD.fullmatch(line):
-            raise ParseError(number, column, "Declare this type in a ‘---’ block using ‘type: Name’.")
+        if match := DESCRIPTION.fullmatch(line):
+            if parents or body:
+                raise ParseError(number, column, "Place descriptions before the first procedure step.")
+            text, end = read_description(lines, number)
+            descriptions.append(Description(match[1], text, number))
+            number = end
+            continue
         keyword = KEYWORD.match(line)
         if keyword and keyword[0] == "or":
             raise ParseError(number, column + 2, "Use ‘or if <condition>,’ for an alternative or ‘otherwise,’ for the fallback.")
@@ -306,6 +338,6 @@ def parse(source: str) -> Document:
                 body.append(Action(line, number))
     while parents:
         close_block()
-    if not body and not (records or functions):
+    if not body and not (records or functions or descriptions):
         raise ParseError(len(lines), len(lines[-1]) + 1, "Add at least one statement.")
-    return Document(tuple(context), tuple(body), tuple(records), tuple(functions))
+    return Document(tuple(context), tuple(body), tuple(records), tuple(functions), tuple(descriptions))

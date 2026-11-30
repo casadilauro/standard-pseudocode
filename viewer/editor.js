@@ -47,13 +47,14 @@ async function update(version) {
       item.textContent = `${fn.name}(${fields(fn.parameters)})` + (fn.returns.length ? " → " + fields(fn.returns) : "");
       givens.append(item);
     }
-    for (const {text} of result.given) {
+    const context = [...result.given, ...result.descriptions].sort((a, b) => a.line - b.line);
+    for (const entry of context) {
       const item = document.createElement("li");
-      item.textContent = text;
+      item.textContent = entry.type === "Description" ? `${entry.name} — ${entry.text}` : entry.text;
       givens.append(item);
     }
     document.querySelector("#givens").replaceChildren(givens);
-    document.querySelector("#context").hidden = !result.given.length && !result.functions.length;
+    document.querySelector("#context").hidden = !context.length && !result.functions.length;
     flow.hidden = false;
     statusText.className = "valid";
     const count = graph.nodes.filter(node => node.type === "Action").length;

@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from spe import Action, Continue, Document, Field, ForEach, Function, Given, If, Leave, Or, Otherwise, ParseError, Record, Return, While, parse
+from spe import Action, Continue, Description, Document, Field, ForEach, Function, Given, If, Leave, Or, Otherwise, ParseError, Record, Return, While, parse
 
 
 class ParserTests(unittest.TestCase):
@@ -50,8 +50,9 @@ class ParserTests(unittest.TestCase):
             ("---\nfunction: review\nreturns:\nreturns:\n---", 4),
             ("given data\n---\ntype: Report\n---", 2),
             ("if active,\n    ---\n    type: Report\n    ---", 2),
-            ("a report is,\n    title (string)\nreturn", 1),
-            ("a thing is,\n    name, type", 1),
+            ("a thing is,\n\n", 1),
+            ("if ready,\n    a thing is,\n        a draft", 2),
+            ("return\nan idea is,\na draft", 2),
         ]:
             with self.subTest(source=source), self.assertRaises(ParseError) as caught:
                 parse(source)
@@ -60,6 +61,24 @@ class ParserTests(unittest.TestCase):
     def test_given_parentheses_are_prose(self):
         given, = parse("given the sample (before calibration)\nreturn").given
         self.assertEqual(vars(given), {"text": "the sample (before calibration)", "line": 1})
+
+    def test_free_text_descriptions_are_context(self):
+        source = ("---\nfunction: inspect\n---\ngiven a draft\n"
+                  "an experiment run is,\n"
+                  "    name, type: undecided\n\n"
+                  "        if this looks like code,\n    return: # literal text\n"
+                  "a baseline is,\nthe first run (before calibration)\n"
+                  "given a reviewer\n[inspect the draft](inspect.spe)")
+        doc = parse(source.replace("\n", "\r\n"))
+        self.assertEqual(doc.descriptions, (
+            Description("experiment run", "name, type: undecided\n\n    if this looks like code,\nreturn: # literal text", 5),
+            Description("baseline", "the first run (before calibration)", 10),
+        ))
+        self.assertEqual(doc.body, (Action("inspect the draft", 13, "inspect.spe"),))
+        self.assertEqual(doc.given, (Given("a draft", 4), Given("a reviewer", 12)))
+        self.assertEqual(doc.functions, (Function("inspect", (), (), 2),))
+        self.assertEqual(parse("a thing is,\n<arbitrary text>").descriptions,
+                         (Description("thing", "<arbitrary text>", 1),))
 
     def test_sequential_document(self):
         source = "given a baseline\r\ngiven café data\r\n  \r\nask if α  changed  \r\nrecord it"

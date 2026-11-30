@@ -1,5 +1,5 @@
 (* Structured Procedural English v0 *)
-document  = definition, { definition }, { given }, [ block ] | { given }, block ;
+document  = { definition }, { given | description }, [ block ] ;
 definition = fence, ( record | function ), fence ;
 fence     = "---", EOL ;
 record    = "type:", spaces, name, EOL, { field } ;
@@ -10,6 +10,9 @@ field     = name, ":", spaces, type_name, EOL ;
 name      = ? ASCII letter or underscore, then zero or more ASCII letters, digits, or underscores ? ;
 spaces    = " ", { " " } ;
 given     = "given", whitespace, text, EOL ;
+description = ( "a " | "an " ), subject, " is,", EOL, prose ;
+subject   = ? nonblank name up to the final " is," ? ;
+prose     = ? one flush-left line, or lines indented four spaces with optional internal blank lines ? ;
 type_name = element | "list[", element, "]" ;
 element   = ? primitive or type declared anywhere in this document ? ;
 block     = statement, { statement } ;
@@ -34,7 +37,10 @@ text       = ? nonempty line content starting in a non-whitespace character ? ;
 condition  = ? nonempty text up to the final comma, trimmed at both ends ? ;
 EOL        = ? LF, CRLF, or end of input ? ;
 
-(* Ignore blank lines and trailing whitespace.
+(* A document needs at least one definition, description or statement.
+   Description bodies are literal text. Remove the four-space margin of a
+   multiline body and preserve its internal line breaks and indentation.
+   Elsewhere ignore blank lines and trailing whitespace.
    Start at column 1. INDENT adds four leading spaces after a block
    header. Each DEDENT removes one level, including at end of input. *)
 

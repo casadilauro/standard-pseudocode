@@ -22,7 +22,7 @@ An incomplete sample advances to the next sample. A contaminated sample ends the
 
 ## Source and syntax
 
-- A document starts with optional type and function definitions, followed by optional top-level `given` lines and procedural statements. It must contain at least one definition or statement. Givens provide initial context and retain their source order.
+- A document starts with optional YAML frontmatter for types and functions. Top-level `given` lines and prose descriptions can follow in any order, before the steps. A document must contain a frontmatter definition, a prose description, or a procedural statement.
 - Use LF or CRLF between physical lines. The final newline is optional. Blank lines and trailing whitespace are ignored. Source line numbers include blank lines.
 - Start at column 1. A block header ends with a comma and opens a nonempty body exactly four spaces deeper. A dedent closes one or more blocks. End of input closes all open blocks. Tabs are invalid in indentation.
 - Keywords are lowercase and match at the start of the instruction, after indentation, when followed by whitespace, a comma, a colon, or end of line. The two-word keywords are `or if` and `for each`. A bare `or` in keyword position is invalid. Write `otherwise,` for the fallback.
@@ -35,7 +35,7 @@ The editor’s **Grammar** tab displays the [standalone EBNF file](viewer/spe.eb
 
 ```ebnf
 (* Structured Procedural English v0 *)
-document  = definition, { definition }, { given }, [ block ] | { given }, block ;
+document  = { definition }, { given | description }, [ block ] ;
 definition = fence, ( record | function ), fence ;
 fence     = "---", EOL ;
 record    = "type:", spaces, name, EOL, { field } ;
@@ -46,6 +46,9 @@ field     = name, ":", spaces, type_name, EOL ;
 name      = ? ASCII letter or underscore, then zero or more ASCII letters, digits, or underscores ? ;
 spaces    = " ", { " " } ;
 given     = "given", whitespace, text, EOL ;
+description = ( "a " | "an " ), subject, " is,", EOL, prose ;
+subject   = ? nonblank name up to the final " is," ? ;
+prose     = ? one flush-left line, or lines indented four spaces with optional internal blank lines ? ;
 type_name = element | "list[", element, "]" ;
 element   = ? primitive or type declared anywhere in this document ? ;
 block     = statement, { statement } ;
@@ -70,7 +73,10 @@ text       = ? nonempty line content starting in a non-whitespace character ? ;
 condition  = ? nonempty text up to the final comma, trimmed at both ends ? ;
 EOL        = ? LF, CRLF, or end of input ? ;
 
-(* Ignore blank lines and trailing whitespace.
+(* A document needs at least one definition, description or statement.
+   Description bodies are literal text. Remove the four-space margin of a
+   multiline body and preserve its internal line breaks and indentation.
+   Elsewhere ignore blank lines and trailing whitespace.
    Start at column 1. INDENT adds four leading spaces after a block
    header. Each DEDENT removes one level, including at end of input. *)
 
