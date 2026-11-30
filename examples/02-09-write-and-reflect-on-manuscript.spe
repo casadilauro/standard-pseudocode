@@ -1,0 +1,90 @@
+---
+type: ManuscriptWritingInput
+proposal: ResearchProposal
+summaries: StudySummaries
+final_figures: FinalFigures
+bibliography: str
+submission_format: SubmissionFormat
+reflection_rounds: Number
+---
+
+---
+type: ResearchProposal
+name: str
+title: str
+short_hypothesis: str
+related_work: str
+abstract: str
+experiments: list[str]
+risks_and_limitations: list[str]
+---
+
+---
+type: StudySummaries
+baseline: ExperimentSummary
+research: ExperimentSummary
+ablation: ExperimentSummary
+---
+
+---
+type: ExperimentSummary
+findings: str
+measurements: list[Measurement]
+replication_statistics: list[ReplicationStatistic]
+experiment_code: list[str]
+plotting_code: list[str]
+figures: list[Figure]
+data_paths: list[str]
+---
+
+---
+type: Measurement
+metric: str
+condition: str
+value: Number
+---
+
+---
+type: ReplicationStatistic
+metric: str
+condition: str
+mean: Number
+standard_deviation: Number
+---
+
+---
+type: Figure
+filename: str
+description: str
+---
+
+---
+type: FinalFigures
+figures: list[Figure]
+plotting_script: str
+---
+
+---
+type: SubmissionFormat
+venue_template: str
+main_text_page_limit: Number
+---
+
+prompt = Write the complete LaTeX manuscript in one pass using {{ venue_template }}. Report the measured findings, including negative or inconclusive results. Use the supplied bibliography and available figure filenames. Keep the main text within {{ page_limit }} pages.\n\nProposal:\n{{ proposal }}\n\nExperiment summaries:\n{{ summaries }}\n\nBibliography:\n{{ bibliography }}\n\nFinal figures and descriptions:\n{{ figures }}\n\nPlotting script:\n{{ plotting_script }}
+send the rendered prompt to the writing model
+compile the returned manuscript
+for each available reflection round,
+    collect the LaTeX diagnostics, main-text page count, unused figures and unresolved figure references
+    for each rendered figure,
+        extract its screenshot, caption and referring passages
+        prompt = Describe the image and assess its readability. Does the caption match the plotted data? Does the discussion explain the figure and its significance accurately?\n\nAbstract:\n{{ abstract }}\n\nCaption:\n{{ caption }}\n\nReferring passages:\n{{ passages }}
+        send the rendered prompt and screenshot to the vision-language reviewer
+        retain the review for this figure
+    identify figures that duplicate information across the main text and appendix
+    prompt = Review this manuscript against the measured results, figure reviews and venue limits. Correct unsupported claims, unclear captions, duplicated figures and LaTeX issues. Update the discussion when figures move or change. Return the revised full LaTeX manuscript, or indicate that reflection is complete.\n\nManuscript:\n{{ manuscript }}\n\nResults:\n{{ summaries }}\n\nFigure reviews and duplicates:\n{{ figure_findings }}\n\nDiagnostics and page count:\n{{ compilation_findings }}\n\nMain-text page limit: {{ page_limit }}
+    send the rendered prompt to the reasoning model
+    if the model indicates that reflection is complete,
+        leave
+    use the revised LaTeX as the current manuscript
+    compile the revised manuscript
+return the manuscript source and compiled paper

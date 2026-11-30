@@ -60,8 +60,9 @@ proposal: ResearchProposal
 ```
 
 With Studio running from this repository, [open the study flow](http://127.0.0.1:8000/?file=examples/02-run-study.spe).
-Select its first diagram step to open the typed initializer in a new tab. The
-remaining links open blank drafts until their files exist. To open your own
+Select any linked diagram step to open its procedure in a new tab. The example
+includes all ten subroutines. In your own flows, a link to a file you have yet
+to write opens a blank draft. To open your own
 flow, start Studio from your procedure directory and use `/?file=path/to/flow.spe`.
 Subroutine paths resolve relative to their containing file. Save your work in
 the corresponding `.spe` files with your text editor.

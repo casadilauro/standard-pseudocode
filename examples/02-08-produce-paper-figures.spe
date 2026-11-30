@@ -1,0 +1,65 @@
+---
+type: FigurePreparationInput
+proposal: ResearchProposal
+summaries: StudySummaries
+---
+
+---
+type: ResearchProposal
+name: str
+title: str
+short_hypothesis: str
+related_work: str
+abstract: str
+experiments: list[str]
+risks_and_limitations: list[str]
+---
+
+---
+type: StudySummaries
+baseline: ExperimentSummary
+research: ExperimentSummary
+ablation: ExperimentSummary
+---
+
+---
+type: ExperimentSummary
+findings: str
+measurements: list[Measurement]
+replication_statistics: list[ReplicationStatistic]
+experiment_code: list[str]
+plotting_code: list[str]
+figures: list[Figure]
+data_paths: list[str]
+---
+
+---
+type: Measurement
+metric: str
+condition: str
+value: Number
+---
+
+---
+type: ReplicationStatistic
+metric: str
+condition: str
+mean: Number
+standard_deviation: Number
+---
+
+---
+type: Figure
+filename: str
+description: str
+---
+
+prompt = Write one stand-alone Python script to plot the findings for this proposal: {{ proposal }}. Read measurements from the exact NumPy paths in the summaries and use reported scalar values where needed. Follow the original code when interpreting measurements. Group related comparisons into labeled panels. Give each figure its own error handler. Save the final plots in figures/. Return the complete script.\n\nExperiment summaries:\n{{ summaries }}
+send the rendered prompt to the code generation model
+run the returned plotting script
+collect the filenames of the figures the script produced
+for each generated figure,
+    prompt = Describe what this figure shows. Identify the axes, compared conditions and visible trends for the manuscript writer.
+    send the prompt and the figure to the vision-language model
+    pair its description with the figure filename
+return the filenames, descriptions and plotting script

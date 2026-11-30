@@ -1,0 +1,14 @@
+---
+type: ManuscriptReviewInput
+manuscript: Manuscript
+---
+
+---
+type: Manuscript
+latex_source: str
+compiled_paper_path: str
+---
+
+prompt = Review the following scientific manuscript. Summarize its contribution, assess whether its experiments support its claims, and explain its strengths and weaknesses.\n\nManuscript:\n{{ manuscript }}
+send the rendered prompt to the LLM paper reviewer
+return the automated review

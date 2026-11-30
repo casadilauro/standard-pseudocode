@@ -59,3 +59,8 @@ type: Figure
 filename: str
 description: str
 ---
+
+initialize the tree search random choices with the run seed
+create an empty root node for preliminary investigation
+start the proposal's experiment tree with that root as its only node
+return the preliminary investigation tree

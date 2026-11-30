@@ -1,0 +1,47 @@
+---
+type: ExperimentSelectionInput
+stage_objective: str
+qualifying_experiments: list[ExperimentNode]
+---
+
+---
+type: ExperimentNode
+identifier: str
+runs: list[ExperimentRun]
+---
+
+---
+type: ExperimentRun
+plan: str
+experiment_script: str
+runtime_in_seconds: Number
+measurements: list[Measurement]
+training_curve_paths: list[str]
+data_paths: list[str]
+execution_feedback: str
+error_trace: str
+plotting_script: str
+figures: list[Figure]
+figure_critique: str
+status: str
+---
+
+---
+type: Measurement
+metric: str
+condition: str
+value: Number
+---
+
+---
+type: Figure
+filename: str
+description: str
+---
+
+for each qualifying node,
+    collect its identifier, performance metrics, training curves and plots for the evaluator
+prompt = Select the experiment that best addresses this stage objective: {{ stage_objective }}. Compare the candidates using their measured performance, training dynamics and plots. Consider results across datasets. Compare validation losses only where the objectives and training settings make them comparable. Return the identifier of the selected experiment.\n\nCandidates:\n{{ candidates }}
+send the rendered prompt and the candidate evidence to the LLM evaluator
+use the returned identifier to retrieve the selected node from the qualifying experiments
+return the selected experiment node

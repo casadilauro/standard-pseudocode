@@ -1,0 +1,57 @@
+---
+type: StageCheckpointInput
+completed_stage: Stage
+selected_experiment: ExperimentNode
+log: StageLog
+---
+
+---
+type: Stage
+name: str
+objective: str
+---
+
+---
+type: ExperimentNode
+identifier: str
+runs: list[ExperimentRun]
+---
+
+---
+type: ExperimentRun
+plan: str
+experiment_script: str
+runtime_in_seconds: Number
+measurements: list[Measurement]
+training_curve_paths: list[str]
+data_paths: list[str]
+execution_feedback: str
+error_trace: str
+plotting_script: str
+figures: list[Figure]
+figure_critique: str
+status: str
+---
+
+---
+type: Measurement
+metric: str
+condition: str
+value: Number
+---
+
+---
+type: Figure
+filename: str
+description: str
+---
+
+---
+type: StageLog
+stage: Stage
+nodes: list[ExperimentNode]
+---
+
+save the selected experiment node in the checkpoint for this stage
+save the stage log alongside the selected node
+return the stage checkpoint

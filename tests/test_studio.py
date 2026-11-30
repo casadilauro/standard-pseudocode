@@ -1,14 +1,29 @@
 from io import BytesIO
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
 from main import Editor, SOURCE_LIMIT
+from spe import parse
 
 
 class StudioTests(unittest.TestCase):
+    def test_study_example_links_load_procedure_bodies(self):
+        root = Path(__file__).resolve().parents[1]
+        study = Path("examples/02-run-study.spe")
+        targets = re.findall(r"^ *\[[^\]]+\]\(([^)]+)\)$", (root / study).read_text(), re.MULTILINE)
+        self.assertEqual(len(targets), 10)
+        for target in targets:
+            with self.subTest(target=target), patch.object(Path, "cwd", return_value=root):
+                url = "/source?" + urlencode({"file": str(study.parent / target)})
+                request = Mock(path=url, wfile=BytesIO())
+                Editor.do_GET(request)
+                request.send_response.assert_called_once_with(200)
+                self.assertTrue(parse(request.wfile.getvalue().decode()).body)
+
     def test_read_linked_spe_within_the_project(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve() / "project"

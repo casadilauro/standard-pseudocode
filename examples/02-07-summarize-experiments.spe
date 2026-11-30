@@ -1,0 +1,83 @@
+---
+type: ExperimentSummarizationInput
+stage_records: list[StageRecord]
+---
+
+---
+type: StageRecord
+log: StageLog
+replication_results: ReplicationResults
+---
+
+---
+type: StageLog
+stage: Stage
+nodes: list[ExperimentNode]
+---
+
+---
+type: Stage
+name: str
+objective: str
+---
+
+---
+type: ExperimentNode
+identifier: str
+runs: list[ExperimentRun]
+---
+
+---
+type: ExperimentRun
+plan: str
+experiment_script: str
+runtime_in_seconds: Number
+measurements: list[Measurement]
+training_curve_paths: list[str]
+data_paths: list[str]
+execution_feedback: str
+error_trace: str
+plotting_script: str
+figures: list[Figure]
+figure_critique: str
+status: str
+---
+
+---
+type: Measurement
+metric: str
+condition: str
+value: Number
+---
+
+---
+type: Figure
+filename: str
+description: str
+---
+
+---
+type: ReplicationResults
+replication_nodes: list[ExperimentNode]
+summary_statistics: list[ReplicationStatistic]
+aggregation_figures: list[Figure]
+---
+
+---
+type: ReplicationStatistic
+metric: str
+condition: str
+mean: Number
+standard_deviation: Number
+---
+
+group the preliminary investigation and tuning records under baseline
+group the research agenda records under research
+group the ablation study records under ablation
+for each group in baseline, research and ablation,
+    collect the experiment logs and replication statistics belonging to the group
+    prompt = Summarize the {{ group_name }} experiments. Explain which methods were compared, how their outcomes differed and which findings address the research question. Report measured values and available means and standard deviations. Identify the plots that illustrate those findings and describe what each shows. Return a JSON summary.\n\nExperiment records:\n{{ experiment_records }}
+    send the rendered prompt to the summary report agent
+    attach the corresponding experiment and plotting code to the returned summary
+    copy the exact paths of the stored NumPy data files into the summary
+return the baseline, research and ablation summaries

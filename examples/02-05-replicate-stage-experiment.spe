@@ -1,0 +1,45 @@
+---
+type: ExperimentReplicationInput
+selected_experiment: ExperimentNode
+replication_seeds: list[Number]
+---
+
+---
+type: ExperimentNode
+identifier: str
+runs: list[ExperimentRun]
+---
+
+---
+type: ExperimentRun
+plan: str
+experiment_script: str
+runtime_in_seconds: Number
+measurements: list[Measurement]
+training_curve_paths: list[str]
+data_paths: list[str]
+execution_feedback: str
+error_trace: str
+plotting_script: str
+figures: list[Figure]
+figure_critique: str
+status: str
+---
+
+---
+type: Measurement
+metric: str
+condition: str
+value: Number
+---
+
+---
+type: Figure
+filename: str
+description: str
+---
+
+use the selected experiment node as the parent for the replications
+run 05-replicate-experiment.spe with that parent and the replication seeds
+retain the replication nodes and the aggregation node with the stage results
+return the stage replication and aggregation results
