@@ -23,8 +23,8 @@ An incomplete sample advances to the next sample. A contaminated sample ends the
 ## Source and syntax
 
 - A document starts with optional YAML frontmatter for types and functions. Top-level `given` lines and prose descriptions can follow in any order, before the steps. A document must contain a frontmatter definition, a prose description, or a procedural statement.
-- Use LF or CRLF between physical lines. The final newline is optional. Blank lines and trailing whitespace are ignored. Source line numbers include blank lines.
-- Start at column 1. A block header ends with a comma and opens a nonempty body exactly four spaces deeper. A dedent closes one or more blocks. End of input closes all open blocks. Tabs are invalid in indentation.
+- Use LF or CRLF between physical lines. The final newline is optional. Blank lines within a multiline description are preserved. Elsewhere blank lines and trailing whitespace are ignored. Source line numbers include blank lines.
+- Start at column 1. A control-flow header ends with a comma and opens a nonempty body exactly four spaces deeper. A dedent closes one or more blocks. End of input closes all open blocks. Tabs are invalid in indentation.
 - Keywords are lowercase and match at the start of the instruction, after indentation, when followed by whitespace, a comma, a colon, or end of line. The two-word keywords are `or if` and `for each`. A bare `or` in keyword position is invalid. Write `otherwise,` for the fallback.
 - Free text extends to the end of its line or to a header’s final comma. Preserve internal spacing, punctuation, and case. A final colon is invalid. For example, `record result: pending` is an action, and `if the sample is small, stale, or incomplete,` has one condition.
 - An ordinary action occupies one line. In `ask if another comparison would help`, the embedded `if` belongs to the action text. One imperative per action is a writing convention.
@@ -139,7 +139,25 @@ Definition and field names match `[A-Za-z_][A-Za-z0-9_]*` and are case-sensitive
 
 Use the primitives `str`, `Number` and `bool`, or their alternate spellings `string`, `number` and `boolean`. A field can name any type declared in the same file, including one declared later, or a homogeneous list such as `list[Finding]`. The primitive names and `list` are reserved type names.
 
-Types appear only in frontmatter. Declare typed inputs under `parameters:` and typed outputs under `returns:`. A `given` line provides context in prose and preserves parentheses, as in `given the sample (before calibration)`. The diagram shows function signatures and givens above the steps.
+Types appear only in frontmatter. Declare typed inputs under `parameters:` and typed outputs under `returns:`. A `given` line provides context in prose and preserves parentheses, as in `given the sample (before calibration)`.
+
+## Prose descriptions
+
+```text
+given the first batch of samples
+a baseline is,
+the reading taken before calibration
+
+an acceptable sample is,
+    A sample with a legible label.
+    If the label is damaged, the reviewer decides.
+
+compare each acceptable sample with the baseline
+```
+
+Write `a <name> is,` or `an <name> is,` at the top level before the steps. The next nonblank line supplies the description. A flush-left line is the entire description. Four leading spaces open a multiline description that extends to the next dedent. Internal blank lines and extra indentation are part of its text. Colons, parentheses and words like `if` and `return` are literal inside a description.
+
+Studio shows descriptions and givens in source order above the diagram steps. A description can stand alone in a draft. As fields become known, write them in a `type:` or `function:` frontmatter block and keep the open details in prose below it.
 
 ## Linked subroutines
 
@@ -177,11 +195,12 @@ The editor’s AST view serializes the parsed document as JSON. Each object has 
 
 | Type | Fields in addition to `type` |
 | --- | --- |
-| `Document` | `records`, `functions`, `given`, `body` |
+| `Document` | `records`, `functions`, `descriptions`, `given`, `body` |
 | `Record` | `name`, `fields`, `line` |
 | `Function` | `name`, `parameters`, `returns`, `line` |
 | `Field` | `name`, `annotation`, `line` |
 | `Given` | `text`, `line` |
+| `Description` | `name`, `text`, `line` (the header line) |
 | `Action` | `text` (the label for a linked step), `line`, `target` (relative path or `null`) |
 | `If` | `condition`, `line`, `body`, `or_branches` (ordered `Or` nodes), `otherwise` (an `Otherwise` node or `null`) |
 | `Or` | `condition`, `line`, `body` |
@@ -231,7 +250,7 @@ Line 5’s Yes edge implements the `continue` on line 6. Line 7’s Yes edge imp
 
 ## Diagram
 
-The diagram lists function signatures and givens as context. Its reachable control-flow nodes are actions, decisions, and returns. Each action refers to its source occurrence. Two paths that resume at the same instruction point to one node. Two separately written actions with identical wording remain distinct.
+The diagram lists function signatures, givens and prose descriptions as context. Its reachable control-flow nodes are actions, decisions, and returns. Each action refers to its source occurrence. Two paths that resume at the same instruction point to one node. Two separately written actions with identical wording remain distinct.
 
 The editor draws an `if` chain as a vertical sequence of pastel yellow diamonds. A matching branch body usually appears to the right. When a nested `leave` needs the left-hand exit line, the editor can place the body below its guard and route the guard’s No path around it on the right. A branch that returns ends at its own rounded terminal.
 

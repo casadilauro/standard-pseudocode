@@ -34,10 +34,20 @@ for each stage,
 return the experiment log
 ```
 
-Declare types and function signatures only in frontmatter, with a separate
-`---` block for each definition. Put typed inputs under `parameters:` and use
-`given` for plain-language context. A file can contain just the definitions
-until you add steps.
+Start with `given` for context and `a … is,` or `an … is,` for a description.
+Use one line of arbitrary text, or indent several lines by four spaces.
+
+```text
+given a research proposal
+a research proposal is,
+a working title and some experiments we might run
+
+initialize the study tree
+```
+
+As details settle, write their YAML frontmatter directly at the top of the
+same `.spe` file. Here the title and experiment list have known types, while
+the choice of the first experiment still needs discussion.
 
 ```text
 ---
@@ -59,6 +69,13 @@ experiments: list[str]
 type: ExperimentTree
 proposal: ResearchProposal
 ---
+
+given a research proposal
+a first experiment is,
+    Something small enough to run this week.
+    The team will choose the comparison after reviewing the proposal.
+
+initialize the study tree
 ```
 
 With Studio running from this repository, [open the study flow](http://127.0.0.1:8000/?file=examples/02-run-study.spe).
