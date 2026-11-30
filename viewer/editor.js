@@ -4,6 +4,7 @@ import { drawFlowchart } from "./flowchart.mjs";
 const source = document.querySelector("#source");
 const statusText = document.querySelector("#status");
 const flow = document.querySelector("#flow");
+const sourcePath = new URLSearchParams(location.search).get("file") ?? "";
 let revision = 0;
 let timer;
 
@@ -36,21 +37,27 @@ async function update(version) {
       throw new Error(`Line ${result.line}, column ${result.column} · ${result.message}`);
     }
     const graph = lowerControlFlow(result.body);
-    flow.replaceChildren(drawFlowchart(graph.nodes));
+    flow.replaceChildren(graph.nodes.length ? drawFlowchart(graph.nodes, sourcePath) : "No procedure steps defined.");
     document.querySelector("#ast").textContent = JSON.stringify(result, null, 2);
     document.querySelector("#graph").textContent = JSON.stringify(graph, null, 2);
     const givens = document.createDocumentFragment();
+    const fields = entries => entries.map(f => `${f.name}: ${f.annotation}`).join(", ");
+    for (const fn of result.functions) {
+      const item = document.createElement("li");
+      item.textContent = `${fn.name}(${fields(fn.parameters)})` + (fn.returns.length ? " → " + fields(fn.returns) : "");
+      givens.append(item);
+    }
     for (const {text, annotation} of result.given) {
       const item = document.createElement("li");
       item.textContent = annotation ? `${text} (${annotation})` : text;
       givens.append(item);
     }
     document.querySelector("#givens").replaceChildren(givens);
-    document.querySelector("#context").hidden = !result.given.length;
+    document.querySelector("#context").hidden = !result.given.length && !result.functions.length;
     flow.hidden = false;
     statusText.className = "valid";
     const count = graph.nodes.filter(node => node.type === "Action").length;
-    statusText.textContent = `Valid procedure · ${count} action${count === 1 ? "" : "s"}`;
+    statusText.textContent = graph.nodes.length ? `Valid procedure · ${count} action${count === 1 ? "" : "s"}` : "Valid definitions";
   } catch (error) {
     if (version !== revision) return;
     statusText.className = "error";
@@ -63,5 +70,29 @@ source.addEventListener("input", () => {
   clearTimeout(timer);
   timer = setTimeout(() => update(revision), 150);
 });
-update(revision);
+async function openSource() {
+  if (sourcePath) {
+    document.querySelector(".extension").textContent = sourcePath;
+    source.value = "";
+    try {
+      const response = await fetch("/source?" + new URLSearchParams({file: sourcePath}));
+      if (response.status === 404) {
+        if (!revision) statusText.textContent = "This file has no definition yet. You can draft it here.";
+        return;
+      }
+      if (!response.ok) throw new Error(response.status === 413 ? "Source exceeds 1 MiB." : "Could not open this SPE file.");
+      const contents = await response.text();
+      if (revision) return;
+      source.value = contents;
+    } catch (error) {
+      if (!revision) {
+        statusText.className = "error";
+        statusText.textContent = error.message;
+      }
+      return;
+    }
+  }
+  update(revision);
+}
+openSource();
 loadGrammar();

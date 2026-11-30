@@ -59,6 +59,8 @@ ul { padding-left: 19px; font-size: 14px; }
 #flow polyline { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
 #flow .edge-label { font-size: 12px; paint-order: stroke; stroke: #fafbf8; stroke-width: 5px; }
 #flow a { color: inherit; }
+#flow a[target] text { fill: #265e78; text-decoration: underline; }
+#flow a[target]:focus-visible rect { stroke: #265e78; stroke-width: 3; }
 #givens li { overflow-wrap: anywhere; white-space: pre-wrap; }
 @media (max-width: 720px) {
   header { padding: 14px 20px; flex-wrap: wrap; gap: 6px 16px; }

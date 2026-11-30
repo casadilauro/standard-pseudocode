@@ -26,7 +26,7 @@ while comparisons remain,
     otherwise,
         compare the result with the baseline
 record the findings</textarea>
-      <p id="hint">Place record declarations and <code>given</code> inputs before the steps. Indent blocks by four spaces.</p>
+      <p id="hint">Start with steps or add <code>type:</code> and <code>function:</code> definitions between <code>---</code> lines. Edits stay in this tab.</p>
       <p id="status" role="status">Reading source…</p>
     </section>
     <section class="preview">
@@ -40,7 +40,7 @@ record the findings</textarea>
         </fieldset>
       </div>
       <div class="canvas" id="diagram">
-        <div id="context" hidden><h3>Initial context</h3><ul id="givens"></ul></div>
+        <div id="context" hidden><h3>Procedure context</h3><ul id="givens"></ul></div>
         <div id="flow" hidden></div>
       </div>
       <pre id="ast" aria-label="Parsed abstract syntax tree" hidden>Waiting for a valid procedure.</pre>
