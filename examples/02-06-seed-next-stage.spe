@@ -1,4 +1,13 @@
 ---
+function: seed_next_stage
+parameters:
+    selected_experiment: ExperimentNode
+    remaining_stages: list[Stage]
+returns:
+    next_stage_root: ExperimentNode | None
+---
+
+---
 type: StageHandoffInput
 selected_experiment: ExperimentNode
 remaining_stages: list[Stage]

@@ -1,4 +1,12 @@
 ---
+function: summarize_experiments
+parameters:
+    stage_records: list[StageRecord]
+returns:
+    summaries: StudySummaries
+---
+
+---
 type: ExperimentSummarizationInput
 stage_records: list[StageRecord]
 ---
@@ -61,6 +69,7 @@ type: ReplicationResults
 replication_nodes: list[ExperimentNode]
 summary_statistics: list[ReplicationStatistic]
 aggregation_figures: list[Figure]
+aggregation_node: ExperimentNode
 ---
 
 ---
@@ -69,6 +78,24 @@ metric: str
 condition: str
 mean: Number
 standard_deviation: Number
+---
+
+---
+type: StudySummaries
+baseline: ExperimentSummary
+research: ExperimentSummary
+ablation: ExperimentSummary
+---
+
+---
+type: ExperimentSummary
+findings: str
+measurements: list[Measurement]
+replication_statistics: list[ReplicationStatistic]
+experiment_code: list[str]
+plotting_code: list[str]
+figures: list[Figure]
+data_paths: list[str]
 ---
 
 group the preliminary investigation and tuning records under baseline

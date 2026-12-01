@@ -1,4 +1,17 @@
 ---
+function: search_stage_tree
+parameters:
+    stage: Stage
+    root: ExperimentNode
+    proposal: ResearchProposal
+    node_allocation: Number
+    remaining_study_time_in_seconds: Number
+    search_settings: SearchSettings
+returns:
+    stage_result: QualifyingStageResult | UnmetStageObjective
+---
+
+---
 type: StageSearchInput
 stage: Stage
 root: ExperimentNode
@@ -65,6 +78,24 @@ type: SearchSettings
 parallel_batch_size: Number
 debug_probability: Number
 maximum_debug_depth: Number
+---
+
+---
+type: QualifyingStageResult
+log: StageLog
+qualifying_experiments: list[ExperimentNode]
+---
+
+---
+type: StageLog
+stage: Stage
+nodes: list[ExperimentNode]
+---
+
+---
+type: UnmetStageObjective
+log: StageLog
+unmet_objective: str
 ---
 
 set the search objective to the current stage's objective for the proposal

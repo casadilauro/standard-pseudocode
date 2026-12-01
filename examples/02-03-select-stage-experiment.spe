@@ -1,4 +1,13 @@
 ---
+function: select_stage_experiment
+parameters:
+    stage_objective: str
+    qualifying_experiments: list[ExperimentNode]
+returns:
+    selected_experiment: ExperimentNode
+---
+
+---
 type: ExperimentSelectionInput
 stage_objective: str
 qualifying_experiments: list[ExperimentNode]

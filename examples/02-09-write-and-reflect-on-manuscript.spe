@@ -1,4 +1,17 @@
 ---
+function: write_and_reflect_on_manuscript
+parameters:
+    proposal: ResearchProposal
+    summaries: StudySummaries
+    final_figures: FinalFigures
+    bibliography: str
+    submission_format: SubmissionFormat
+    reflection_rounds: Number
+returns:
+    manuscript: Manuscript
+---
+
+---
 type: ManuscriptWritingInput
 proposal: ResearchProposal
 summaries: StudySummaries
@@ -68,6 +81,12 @@ plotting_script: str
 type: SubmissionFormat
 venue_template: str
 main_text_page_limit: Number
+---
+
+---
+type: Manuscript
+latex_source: str
+compiled_paper_path: str
 ---
 
 prompt = Write the complete LaTeX manuscript in one pass using {{ venue_template }}. Report the measured findings, including negative or inconclusive results. Use the supplied bibliography and available figure filenames. Keep the main text within {{ page_limit }} pages.\n\nProposal:\n{{ proposal }}\n\nExperiment summaries:\n{{ summaries }}\n\nBibliography:\n{{ bibliography }}\n\nFinal figures and descriptions:\n{{ figures }}\n\nPlotting script:\n{{ plotting_script }}

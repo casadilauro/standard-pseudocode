@@ -79,8 +79,9 @@ initialize the study tree
 ```
 
 With Studio running from this repository, [open the study flow](http://127.0.0.1:8000/?file=examples/02-run-study.spe).
-Select any linked diagram step to open its procedure in a new tab. The example
-includes all ten subroutines. In your own flows, a link to a file you have yet
+The study and all ten linked subroutines declare their parameters and return
+types in frontmatter. Select a linked step to see its signature and procedure
+in a new tab. In your own flows, a link to a file you have yet
 to write opens a blank draft. To open your own
 flow, start Studio from your procedure directory and use `/?file=path/to/flow.spe`.
 Subroutine paths resolve relative to their containing file. Save your work in

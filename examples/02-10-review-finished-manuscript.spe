@@ -1,4 +1,12 @@
 ---
+function: review_finished_manuscript
+parameters:
+    manuscript: Manuscript
+returns:
+    automated_review: str
+---
+
+---
 type: ManuscriptReviewInput
 manuscript: Manuscript
 ---

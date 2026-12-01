@@ -1,4 +1,14 @@
 ---
+function: checkpoint_stage
+parameters:
+    completed_stage: Stage
+    selected_experiment: ExperimentNode
+    log: StageLog
+returns:
+    checkpoint: StageCheckpoint
+---
+
+---
 type: StageCheckpointInput
 completed_stage: Stage
 selected_experiment: ExperimentNode
@@ -50,6 +60,12 @@ description: str
 type: StageLog
 stage: Stage
 nodes: list[ExperimentNode]
+---
+
+---
+type: StageCheckpoint
+selected_experiment: ExperimentNode
+log: StageLog
 ---
 
 save the selected experiment node in the checkpoint for this stage
