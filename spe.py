@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
+from pathlib import Path
 import re
 
 
@@ -16,6 +18,12 @@ class Given:
 class Description:
     name: str
     text: str
+    line: int
+
+
+@dataclass(frozen=True)
+class Import:
+    name: str
     line: int
 
 
@@ -116,6 +124,7 @@ class Document:
     records: tuple[Record, ...] = ()
     functions: tuple[Function, ...] = ()
     descriptions: tuple[Description, ...] = ()
+    imports: tuple[Import, ...] = ()
 
 
 class ParseError(ValueError):
@@ -130,21 +139,31 @@ KEYWORD = re.compile(
 )
 LOOP_NAME = re.compile(r"[a-z][a-z0-9-]* loop")
 IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
+IMPORT = re.compile(r"import(?:[ \t]+(\S+))?")
 DEFINITION = re.compile(rf"(type|function): +({IDENTIFIER})")
 FIELD = re.compile(rf"({IDENTIFIER}): +(.+)")
 DESCRIPTION = re.compile(r"(?:a|an) (\S(?:.*\S)?) is,")
 LINK = re.compile(r"\[([^\[\]]*)\]\(([^()]*)\)")
 SPE_PATH = re.compile(r"(?!/)[^\\:?#\x00-\x1f]+\.spe")
 PRIMITIVES = {"str", "Number", "bool", "string", "number", "boolean", "None"}
+SOURCE_LIMIT = 1_048_576
 
 
-def read_definitions(lines: list[str]) -> tuple[list[Record], list[Function], int]:
-    records, functions = [], []
+def read_definitions(lines: list[str]) -> tuple[list[Import], list[Record], list[Function], int]:
+    imports, records, functions = {}, [], []
     names = {"type": set(PRIMITIVES) | {"list"}, "function": set()}
     source = ((n, raw.rstrip()) for n, raw in enumerate(lines, 1) if raw.strip())
     for opening, fence in source:
+        if match := IMPORT.fullmatch(fence):
+            name = match[1]
+            if not name or not re.fullmatch(IDENTIFIER, name):
+                raise ParseError(opening, 1, "Use ‘import name’ for a sibling name.spe file.")
+            if name in imports:
+                raise ParseError(opening, 1, f"Duplicate import ‘{name}’.")
+            imports[name] = Import(name, opening)
+            continue
         if fence != "---":
-            return records, functions, opening - 1
+            return list(imports.values()), records, functions, opening - 1
         start, header = next(source, (opening, ""))
         match = DEFINITION.fullmatch(header)
         if not match:
@@ -183,7 +202,7 @@ def read_definitions(lines: list[str]) -> tuple[list[Record], list[Function], in
             parameters = tuple(sections.get("parameters", {}).values())
             returns = tuple(sections.get("returns", {}).values())
             functions.append(Function(name, parameters, returns, start))
-    return records, functions, len(lines)
+    return list(imports.values()), records, functions, len(lines)
 
 
 def read_description(lines: list[str], header: int) -> tuple[str, int]:
@@ -202,10 +221,64 @@ def read_description(lines: list[str], header: int) -> tuple[str, int]:
     return "\n".join(raw[4:].rstrip() for raw in lines[start:end]).rstrip("\n"), end
 
 
-def parse(source: str) -> Document:
+def project_path(directory: Path, filename: str) -> Path:
+    if not SPE_PATH.fullmatch(filename):
+        raise ValueError("Expected a relative .spe path")
+    path = (directory / filename).resolve()
+    if not path.is_relative_to(directory) or path.suffix != ".spe":
+        raise PermissionError("Expected a .spe file inside the source directory.")
+    return path
+
+
+def read_source(path: Path) -> bytes:
+    if not path.is_file():
+        raise FileNotFoundError(path.name)
+    with path.open("rb") as stream:
+        data = stream.read(SOURCE_LIMIT + 1)
+    if len(data) > SOURCE_LIMIT:
+        raise OverflowError("Source exceeds 1 MiB.")
+    return data
+
+
+def parse_file(path: Path | str) -> Document:
+    path = Path(path)
+    return parse(read_source(path).decode("utf-8"), base_dir=path.parent)
+
+
+def parse(source: str, *, base_dir: Path | str = ".") -> Document:
+    """Resolve each named import from base_dir for this parse only."""
+    cache: dict[str, tuple[str, ...]] = {}
+    visiting: list[str] = []
+
+    def exports(module: Import) -> tuple[str, ...]:
+        name = module.name
+        if name in cache:
+            return cache[name]
+        if name in visiting:
+            chain = " → ".join([*visiting, name])
+            raise ParseError(module.line, 1, f"Circular import: {chain}.")
+        visiting.append(name)
+        try:
+            path = project_path(Path(base_dir).resolve(), name + ".spe")
+            imported = _parse(read_source(path).decode("utf-8"), exports)
+        except ParseError as error:
+            raise ParseError(module.line, 1, f"{name}.spe:{error.line}:{error.column}: {error}") from error
+        except (OSError, UnicodeError, OverflowError, RuntimeError) as error:
+            raise ParseError(module.line, 1, f"Cannot import {name}.spe: {error}") from error
+        finally:
+            visiting.pop()
+        cache[name] = tuple(f"{name}.{record.name}" for record in imported.records)
+        return cache[name]
+
+    return _parse(source, exports)
+
+
+def _parse(source: str, exports: Callable[[Import], tuple[str, ...]]) -> Document:
     lines = source.replace("\r\n", "\n").split("\n")
-    records, functions, first_statement = read_definitions(lines)
+    imports, records, functions, first_statement = read_definitions(lines)
     types = PRIMITIVES.union(record.name for record in records)
+    for module in imports:
+        types.update(exports(module))
     annotations = types | {f"list[{name}]" for name in types}
 
     field_groups = [record.fields for record in records]
@@ -215,7 +288,7 @@ def parse(source: str) -> Document:
             if any(member.strip() not in annotations for member in field.annotation.split("|")):
                 column = len(lines[field.line - 1].rstrip()) - len(field.annotation) + 1
                 raise ParseError(field.line, column,
-                                 f"Expected a primitive, declared type, or list[Type] in each alternative. Got ‘{field.annotation}’.")
+                                 f"Expected a primitive, local or imported type, or list[Type] in each alternative. Got ‘{field.annotation}’.")
     context = []
     descriptions = []
     body = []
@@ -260,6 +333,8 @@ def parse(source: str) -> Document:
             close_block()
         if line == "---":
             raise ParseError(number, column, "Place frontmatter definitions at the top of the document, in column 1.")
+        if IMPORT.fullmatch(line):
+            raise ParseError(number, column, "Place imports at the top of the document, in column 1.")
         if match := DESCRIPTION.fullmatch(line):
             if parents or body:
                 raise ParseError(number, column, "Place descriptions before the first procedure step.")
@@ -338,6 +413,6 @@ def parse(source: str) -> Document:
                 body.append(Action(line, number))
     while parents:
         close_block()
-    if not body and not (records or functions or descriptions):
+    if not body and not (records or functions or descriptions or imports):
         raise ParseError(len(lines), len(lines[-1]) + 1, "Add at least one statement.")
-    return Document(tuple(context), tuple(body), tuple(records), tuple(functions), tuple(descriptions))
+    return Document(tuple(context), tuple(body), tuple(records), tuple(functions), tuple(descriptions), tuple(imports))

@@ -1,5 +1,5 @@
 import { lowerControlFlow } from "./compiler.mjs?v=2";
-import { drawFlowchart } from "./flowchart.mjs";
+import { drawFlowchart, siblingHref } from "./flowchart.mjs";
 
 const source = document.querySelector("#source");
 const statusText = document.querySelector("#status");
@@ -27,7 +27,8 @@ async function loadGrammar() {
 
 async function update(version) {
   try {
-    const response = await fetch("/parse", {method: "POST", body: source.value});
+    const url = sourcePath ? "/parse?" + new URLSearchParams({file: sourcePath}) : "/parse";
+    const response = await fetch(url, {method: "POST", body: source.value});
     if (!response.ok && response.status !== 422) {
       throw new Error(response.status === 413 ? "Source exceeds 1 MiB." : "Parser unavailable.");
     }
@@ -41,6 +42,16 @@ async function update(version) {
     document.querySelector("#ast").textContent = JSON.stringify(result, null, 2);
     document.querySelector("#graph").textContent = JSON.stringify(graph, null, 2);
     const givens = document.createDocumentFragment();
+    for (const {name} of result.imports) {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.textContent = name + ".spe";
+      link.href = siblingHref(sourcePath, link.textContent);
+      link.target = "_blank";
+      link.rel = "noopener";
+      item.append("Imported types from ", link);
+      givens.append(item);
+    }
     const fields = entries => entries.map(f => `${f.name}: ${f.annotation}`).join(", ");
     for (const fn of result.functions) {
       const item = document.createElement("li");
@@ -53,8 +64,8 @@ async function update(version) {
       item.textContent = entry.type === "Description" ? `${entry.name} — ${entry.text}` : entry.text;
       givens.append(item);
     }
+    document.querySelector("#context").hidden = !givens.childElementCount;
     document.querySelector("#givens").replaceChildren(givens);
-    document.querySelector("#context").hidden = !context.length && !result.functions.length;
     flow.hidden = false;
     statusText.className = "valid";
     const count = graph.nodes.filter(node => node.type === "Action").length;

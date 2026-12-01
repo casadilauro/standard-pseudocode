@@ -1,4 +1,5 @@
 from io import BytesIO
+import json
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
@@ -7,7 +8,6 @@ from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
 from main import Editor, SOURCE_LIMIT
-from spe import parse
 
 
 class StudioTests(unittest.TestCase):
@@ -22,11 +22,39 @@ class StudioTests(unittest.TestCase):
                 request = Mock(path=url, wfile=BytesIO())
                 Editor.do_GET(request)
                 request.send_response.assert_called_once_with(200)
-                document = parse(request.wfile.getvalue().decode())
-                self.assertTrue(document.body)
-                self.assertEqual(len(document.functions), 1)
-                self.assertTrue(document.functions[0].parameters)
-                self.assertTrue(document.functions[0].returns)
+                response = self.post_source(study.parent / target, request.wfile.getvalue())
+                response.send_response.assert_called_once_with(200)
+                document = json.loads(response.wfile.getvalue())
+                self.assertTrue(document["body"])
+                fn, = document["functions"]
+                self.assertTrue(fn["parameters"])
+                self.assertTrue(fn["returns"])
+
+    def post_source(self, filename, data):
+        request = Mock(path="/parse?" + urlencode({"file": str(filename)}),
+                       headers={"Content-Length": str(len(data))}, rfile=BytesIO(data), wfile=BytesIO())
+        Editor.do_POST(request)
+        return request
+
+    def test_import_reads_siblings_within_the_project(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve() / "project"
+            folder = root / "study"
+            folder.mkdir(parents=True)
+            (root / "types.spe").write_text("---\ntype: WrongDirectory\n---")
+            types = folder / "types.spe"
+            types.write_text("---\ntype: Item\n---")
+            data = b"import types\n---\ntype: Batch\nitems: list[types.Item]\n---"
+            with patch.object(Path, "cwd", return_value=root):
+                self.post_source("study/draft.spe", data).send_response.assert_called_once_with(200)
+                self.post_source("../draft.spe", data).send_error.assert_called_once_with(403)
+                types.unlink()
+                outside = root.parent / "outside.spe"
+                outside.write_text("---\ntype: Item\n---")
+                types.symlink_to(outside)
+                response = self.post_source("study/draft.spe", data)
+                response.send_response.assert_called_once_with(422)
+                self.assertIn("Cannot import types.spe", json.loads(response.wfile.getvalue())["message"])
 
     def test_read_linked_spe_within_the_project(self):
         with TemporaryDirectory() as tmp:

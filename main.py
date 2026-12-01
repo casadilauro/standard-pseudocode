@@ -3,10 +3,7 @@ import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from spe import ParseError, SPE_PATH, parse
-
-
-SOURCE_LIMIT = 1_048_576
+from spe import ParseError, SOURCE_LIMIT, parse, project_path, read_source
 
 
 class Editor(SimpleHTTPRequestHandler):
@@ -22,25 +19,19 @@ class Editor(SimpleHTTPRequestHandler):
         if url.path != "/source":
             return super().do_GET()
         filename = parse_qs(url.query).get("file", [""])[0]
-        if not SPE_PATH.fullmatch(filename):
-            self.send_error(400, "Expected a relative .spe path")
-            return
-        root = Path.cwd()
         try:
-            path = (root / filename).resolve()
-            if not path.is_relative_to(root) or path.suffix != ".spe":
-                self.send_error(403)
-                return
-            if not path.is_file():
-                self.send_error(404)
-                return
-            with path.open("rb") as source:
-                body = source.read(SOURCE_LIMIT + 1)
+            body = read_source(project_path(Path.cwd(), filename))
+        except ValueError as error:
+            self.send_error(400, str(error))
+            return
+        except FileNotFoundError:
+            self.send_error(404)
+            return
+        except OverflowError:
+            self.send_error(413)
+            return
         except (OSError, RuntimeError):
             self.send_error(403)
-            return
-        if len(body) > SOURCE_LIMIT:
-            self.send_error(413)
             return
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -49,7 +40,8 @@ class Editor(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if self.path != "/parse":
+        url = urlsplit(self.path)
+        if url.path != "/parse":
             self.send_error(404)
             return
         try:
@@ -62,9 +54,20 @@ class Editor(SimpleHTTPRequestHandler):
         if size > SOURCE_LIMIT:
             self.send_error(413)
             return
+        directory = Path.cwd()
+        filename = parse_qs(url.query, keep_blank_values=True).get("file", [None])[0]
+        if filename is not None:
+            try:
+                directory = project_path(directory, filename).parent
+            except ValueError as error:
+                self.send_error(400, str(error))
+                return
+            except (OSError, RuntimeError):
+                self.send_error(403)
+                return
         try:
             source = self.rfile.read(size).decode("utf-8")
-            payload = parse(source)
+            payload = parse(source, base_dir=directory)
             status = 200
         except UnicodeDecodeError:
             self.send_error(400, "Expected UTF-8 source")

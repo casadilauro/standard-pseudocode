@@ -22,7 +22,7 @@ An incomplete sample advances to the next sample. A contaminated sample ends the
 
 ## Source and syntax
 
-- A document starts with optional YAML frontmatter for types and functions. Top-level `given` lines and prose descriptions can follow in any order, before the steps. A document must contain a frontmatter definition, a prose description, or a procedural statement.
+- A document starts with optional imports and YAML frontmatter for types and functions. Top-level `given` lines and prose descriptions can follow in any order, before the steps. A document must contain an import, a frontmatter definition, a prose description, or a procedural statement.
 - Use LF or CRLF between physical lines. The final newline is optional. Blank lines within a multiline description are preserved. Elsewhere blank lines and trailing whitespace are ignored. Source line numbers include blank lines.
 - Start at column 1. A control-flow header ends with a comma and opens a nonempty body exactly four spaces deeper. A dedent closes one or more blocks. End of input closes all open blocks. Tabs are invalid in indentation.
 - Keywords are lowercase and match at the start of the instruction, after indentation, when followed by whitespace, a comma, a colon, or end of line. The two-word keywords are `or if` and `for each`. A bare `or` in keyword position is invalid. Write `otherwise,` for the fallback.
@@ -35,7 +35,8 @@ The editor’s **Grammar** tab displays the [standalone EBNF file](viewer/spe.eb
 
 ```ebnf
 (* Structured Procedural English v0 *)
-document  = { definition }, { given | description }, [ block ] ;
+document  = { import | definition }, { given | description }, [ block ] ;
+import    = "import", whitespace, name, EOL ;
 definition = fence, ( record | function ), fence ;
 fence     = "---", EOL ;
 record    = "type:", spaces, name, EOL, { field } ;
@@ -51,7 +52,7 @@ subject   = ? nonblank name up to the final " is," ? ;
 prose     = ? one flush-left line, or lines indented four spaces with optional internal blank lines ? ;
 type_name = member, { [ whitespace ], "|", [ whitespace ], member } ;
 member    = element | "list[", element, "]" ;
-element   = ? primitive or type declared anywhere in this document ? ;
+element   = name | name, ".", name ;
 block     = statement, { statement } ;
 statement = action | if_block | loop | loop_control | return ;
 action    = ( link | text ), EOL ;
@@ -74,7 +75,7 @@ text       = ? nonempty line content starting in a non-whitespace character ? ;
 condition  = ? nonempty text up to the final comma, trimmed at both ends ? ;
 EOL        = ? LF, CRLF, or end of input ? ;
 
-(* A document needs at least one definition, description or statement.
+(* A document needs at least one import, definition, description or statement.
    Description bodies are literal text. Remove the four-space margin of a
    multiline body and preserve its internal line breaks and indentation.
    Elsewhere ignore blank lines and trailing whitespace.
@@ -85,6 +86,8 @@ EOL        = ? LF, CRLF, or end of input ? ;
    left. Function fields are indented four spaces. Names are case-sensitive.
    Primitives are str, Number, bool and None, with string, number and boolean
    as aliases for the first three.
+   An unqualified type names a primitive or local record. A qualified type
+   names an imported module and a record declared in that module's .spe file.
    A whole-line subroutine link takes precedence over action text. Its target
    is relative to the containing file and may be defined later. *)
 
@@ -145,6 +148,12 @@ Separate alternative types with `|`. For example, `ReviewedManuscript | UnmetSta
 
 Types appear only in frontmatter. Declare typed inputs under `parameters:` and typed outputs under `returns:`. A `given` line provides context in prose and preserves parentheses, as in `given the sample (before calibration)`.
 
+## Importing types
+
+Write `import types` at column 1 to load `types.spe` from the directory containing the current file. Imports can appear before, between, or after the frontmatter blocks, ahead of the first `given`, description, or step. Use one identifier per import.
+
+An annotation such as `types.ExperimentNode` refers to the `type: ExperimentNode` declaration in that file. Qualified names work in fields, parameters, returns, lists, and unions. Unqualified names resolve to local records or primitives. A module exports its own records, and resolves their fields using its own imports. Missing modules, unknown types, duplicate imports, and import cycles are parse errors. Subroutine links still refer to procedures independently of type imports.
+
 ## Prose descriptions
 
 ```text
@@ -199,7 +208,8 @@ The editor’s AST view serializes the parsed document as JSON. Each object has 
 
 | Type | Fields in addition to `type` |
 | --- | --- |
-| `Document` | `records`, `functions`, `descriptions`, `given`, `body` |
+| `Document` | `imports`, `records`, `functions`, `descriptions`, `given`, `body` |
+| `Import` | `name`, `line` |
 | `Record` | `name`, `fields`, `line` |
 | `Function` | `name`, `parameters`, `returns`, `line` |
 | `Field` | `name`, `annotation`, `line` |

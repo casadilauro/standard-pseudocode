@@ -390,6 +390,11 @@ function planRoutes(graph, {boxes, exits, contexts, rows, height}) {
   return {routes, left, right, height};
 }
 
+export function siblingHref(sourcePath, target) {
+  const directory = sourcePath.slice(0, sourcePath.lastIndexOf("/") + 1);
+  return "?" + new URLSearchParams({file: directory + target});
+}
+
 export function drawFlowchart(graph, sourcePath = "") {
   const chart = svg("svg", {role: "group", "aria-label": "Procedure flowchart"});
   const marker = svg("marker", {id: "arrow", viewBox: "0 0 8 8", refX: 8, refY: 4,
@@ -402,13 +407,12 @@ export function drawFlowchart(graph, sourcePath = "") {
   const pen = document.createElement("canvas").getContext("2d");
   pen.font = "16px system-ui";
   const {boxes, routes, left, right, height: chartHeight} = layoutFlowchart(graph, pen);
-  const directory = sourcePath.slice(0, sourcePath.lastIndexOf("/") + 1);
   for (const node of graph) {
     const box = boxes.get(node.id);
     const {x, width, height, lines} = box;
     const attributes = {id: "step-" + node.id, "aria-label": node.text};
     const group = node.target
-      ? svg("a", {...attributes, href: "?" + new URLSearchParams({file: directory + node.target}),
+      ? svg("a", {...attributes, href: siblingHref(sourcePath, node.target),
           target: "_blank", rel: "noopener", "aria-label": `${node.text} (opens ${node.target} in a new tab)`})
       : svg("g", {...attributes, tabindex: -1, role: "group"});
     const title = node.target ?? node.text;
