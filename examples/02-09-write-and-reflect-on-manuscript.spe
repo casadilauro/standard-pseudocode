@@ -1,92 +1,16 @@
+import types
+
 ---
 function: write_and_reflect_on_manuscript
 parameters:
-    proposal: ResearchProposal
-    summaries: StudySummaries
-    final_figures: FinalFigures
+    proposal: types.ResearchProposal
+    summaries: types.StudySummaries
+    final_figures: types.FinalFigures
     bibliography: str
-    submission_format: SubmissionFormat
+    submission_format: types.SubmissionFormat
     reflection_rounds: Number
 returns:
-    manuscript: Manuscript
----
-
----
-type: ManuscriptWritingInput
-proposal: ResearchProposal
-summaries: StudySummaries
-final_figures: FinalFigures
-bibliography: str
-submission_format: SubmissionFormat
-reflection_rounds: Number
----
-
----
-type: ResearchProposal
-name: str
-title: str
-short_hypothesis: str
-related_work: str
-abstract: str
-experiments: list[str]
-risks_and_limitations: list[str]
----
-
----
-type: StudySummaries
-baseline: ExperimentSummary
-research: ExperimentSummary
-ablation: ExperimentSummary
----
-
----
-type: ExperimentSummary
-findings: str
-measurements: list[Measurement]
-replication_statistics: list[ReplicationStatistic]
-experiment_code: list[str]
-plotting_code: list[str]
-figures: list[Figure]
-data_paths: list[str]
----
-
----
-type: Measurement
-metric: str
-condition: str
-value: Number
----
-
----
-type: ReplicationStatistic
-metric: str
-condition: str
-mean: Number
-standard_deviation: Number
----
-
----
-type: Figure
-filename: str
-description: str
----
-
----
-type: FinalFigures
-figures: list[Figure]
-plotting_script: str
----
-
----
-type: SubmissionFormat
-venue_template: str
-main_text_page_limit: Number
----
-
----
-type: Manuscript
-latex_source: str
-compiled_paper_path: str
+    manuscript: types.Manuscript
 ---
 
 prompt = Write the complete LaTeX manuscript in one pass using {{ venue_template }}. Report the measured findings, including negative or inconclusive results. Use the supplied bibliography and available figure filenames. Keep the main text within {{ page_limit }} pages.\n\nProposal:\n{{ proposal }}\n\nExperiment summaries:\n{{ summaries }}\n\nBibliography:\n{{ bibliography }}\n\nFinal figures and descriptions:\n{{ figures }}\n\nPlotting script:\n{{ plotting_script }}

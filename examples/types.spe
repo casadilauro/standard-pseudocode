@@ -1,0 +1,220 @@
+---
+type: ExperimentNode
+identifier: str
+runs: list[ExperimentRun]
+---
+
+---
+type: ExperimentReplicationInput
+selected_experiment: ExperimentNode
+replication_seeds: list[Number]
+---
+
+---
+type: ExperimentRun
+plan: str
+experiment_script: str
+runtime_in_seconds: Number
+measurements: list[Measurement]
+training_curve_paths: list[str]
+data_paths: list[str]
+execution_feedback: str
+error_trace: str
+plotting_script: str
+figures: list[Figure]
+figure_critique: str
+status: str
+---
+
+---
+type: ExperimentSelectionInput
+stage_objective: str
+qualifying_experiments: list[ExperimentNode]
+---
+
+---
+type: ExperimentSummarizationInput
+stage_records: list[StageRecord]
+---
+
+---
+type: ExperimentSummary
+findings: str
+measurements: list[Measurement]
+replication_statistics: list[ReplicationStatistic]
+experiment_code: list[str]
+plotting_code: list[str]
+figures: list[Figure]
+data_paths: list[str]
+---
+
+---
+type: ExperimentTree
+proposal: ResearchProposal
+root: ExperimentNode
+nodes: list[ExperimentNode]
+---
+
+---
+type: Figure
+filename: str
+description: str
+---
+
+---
+type: FigurePreparationInput
+proposal: ResearchProposal
+summaries: StudySummaries
+---
+
+---
+type: FinalFigures
+figures: list[Figure]
+plotting_script: str
+---
+
+---
+type: Manuscript
+latex_source: str
+compiled_paper_path: str
+---
+
+---
+type: ManuscriptReviewInput
+manuscript: Manuscript
+---
+
+---
+type: ManuscriptWritingInput
+proposal: ResearchProposal
+summaries: StudySummaries
+final_figures: FinalFigures
+bibliography: str
+submission_format: SubmissionFormat
+reflection_rounds: Number
+---
+
+---
+type: Measurement
+metric: str
+condition: str
+value: Number
+---
+
+---
+type: QualifyingStageResult
+log: StageLog
+qualifying_experiments: list[ExperimentNode]
+---
+
+---
+type: ReplicationResults
+replication_nodes: list[ExperimentNode]
+summary_statistics: list[ReplicationStatistic]
+aggregation_figures: list[Figure]
+aggregation_node: ExperimentNode
+---
+
+---
+type: ReplicationStatistic
+metric: str
+condition: str
+mean: Number
+standard_deviation: Number
+---
+
+---
+type: ResearchProposal
+name: str
+title: str
+short_hypothesis: str
+related_work: str
+abstract: str
+experiments: list[str]
+risks_and_limitations: list[str]
+---
+
+---
+type: ReviewedManuscript
+manuscript: Manuscript
+automated_review: str
+---
+
+---
+type: SearchSettings
+parallel_batch_size: Number
+debug_probability: Number
+maximum_debug_depth: Number
+---
+
+---
+type: Stage
+name: str
+objective: str
+---
+
+---
+type: StageAllocation
+stage: Stage
+node_limit: Number
+---
+
+---
+type: StageCheckpoint
+selected_experiment: ExperimentNode
+log: StageLog
+---
+
+---
+type: StageCheckpointInput
+completed_stage: Stage
+selected_experiment: ExperimentNode
+log: StageLog
+---
+
+---
+type: StageHandoffInput
+selected_experiment: ExperimentNode
+remaining_stages: list[Stage]
+---
+
+---
+type: StageLog
+stage: Stage
+nodes: list[ExperimentNode]
+---
+
+---
+type: StageRecord
+log: StageLog
+replication_results: ReplicationResults
+---
+
+---
+type: StageSearchInput
+stage: Stage
+root: ExperimentNode
+proposal: ResearchProposal
+node_allocation: Number
+remaining_study_time_in_seconds: Number
+search_settings: SearchSettings
+---
+
+---
+type: StudySummaries
+baseline: ExperimentSummary
+research: ExperimentSummary
+ablation: ExperimentSummary
+---
+
+---
+type: SubmissionFormat
+venue_template: str
+main_text_page_limit: Number
+---
+
+---
+type: UnmetStageObjective
+log: StageLog
+unmet_objective: str
+---

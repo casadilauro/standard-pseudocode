@@ -1,51 +1,12 @@
+import types
+
 ---
 function: select_stage_experiment
 parameters:
     stage_objective: str
-    qualifying_experiments: list[ExperimentNode]
+    qualifying_experiments: list[types.ExperimentNode]
 returns:
-    selected_experiment: ExperimentNode
----
-
----
-type: ExperimentSelectionInput
-stage_objective: str
-qualifying_experiments: list[ExperimentNode]
----
-
----
-type: ExperimentNode
-identifier: str
-runs: list[ExperimentRun]
----
-
----
-type: ExperimentRun
-plan: str
-experiment_script: str
-runtime_in_seconds: Number
-measurements: list[Measurement]
-training_curve_paths: list[str]
-data_paths: list[str]
-execution_feedback: str
-error_trace: str
-plotting_script: str
-figures: list[Figure]
-figure_critique: str
-status: str
----
-
----
-type: Measurement
-metric: str
-condition: str
-value: Number
----
-
----
-type: Figure
-filename: str
-description: str
+    selected_experiment: types.ExperimentNode
 ---
 
 for each qualifying node,

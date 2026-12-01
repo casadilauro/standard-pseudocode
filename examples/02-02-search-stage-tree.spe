@@ -1,101 +1,16 @@
+import types
+
 ---
 function: search_stage_tree
 parameters:
-    stage: Stage
-    root: ExperimentNode
-    proposal: ResearchProposal
+    stage: types.Stage
+    root: types.ExperimentNode
+    proposal: types.ResearchProposal
     node_allocation: Number
     remaining_study_time_in_seconds: Number
-    search_settings: SearchSettings
+    search_settings: types.SearchSettings
 returns:
-    stage_result: QualifyingStageResult | UnmetStageObjective
----
-
----
-type: StageSearchInput
-stage: Stage
-root: ExperimentNode
-proposal: ResearchProposal
-node_allocation: Number
-remaining_study_time_in_seconds: Number
-search_settings: SearchSettings
----
-
----
-type: Stage
-name: str
-objective: str
----
-
----
-type: ExperimentNode
-identifier: str
-runs: list[ExperimentRun]
----
-
----
-type: ExperimentRun
-plan: str
-experiment_script: str
-runtime_in_seconds: Number
-measurements: list[Measurement]
-training_curve_paths: list[str]
-data_paths: list[str]
-execution_feedback: str
-error_trace: str
-plotting_script: str
-figures: list[Figure]
-figure_critique: str
-status: str
----
-
----
-type: Measurement
-metric: str
-condition: str
-value: Number
----
-
----
-type: Figure
-filename: str
-description: str
----
-
----
-type: ResearchProposal
-name: str
-title: str
-short_hypothesis: str
-related_work: str
-abstract: str
-experiments: list[str]
-risks_and_limitations: list[str]
----
-
----
-type: SearchSettings
-parallel_batch_size: Number
-debug_probability: Number
-maximum_debug_depth: Number
----
-
----
-type: QualifyingStageResult
-log: StageLog
-qualifying_experiments: list[ExperimentNode]
----
-
----
-type: StageLog
-stage: Stage
-nodes: list[ExperimentNode]
----
-
----
-type: UnmetStageObjective
-log: StageLog
-unmet_objective: str
+    stage_result: types.QualifyingStageResult | types.UnmetStageObjective
 ---
 
 set the search objective to the current stage's objective for the proposal

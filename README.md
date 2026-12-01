@@ -45,20 +45,10 @@ a working title and some experiments we might run
 initialize the study tree
 ```
 
-As details settle, write their YAML frontmatter directly at the top of the
-same `.spe` file. Here the title and experiment list have known types, while
-the choice of the first experiment still needs discussion.
+As details settle, write their YAML frontmatter in the procedure or share
+it across procedures. For example, put these records in a sibling `types.spe`.
 
 ```text
----
-function: initialize_study_tree
-parameters:
-    proposal: ResearchProposal
-    run_seed: Number
-returns:
-    tree: ExperimentTree
----
-
 ---
 type: ResearchProposal
 title: str
@@ -68,6 +58,22 @@ experiments: list[str]
 ---
 type: ExperimentTree
 proposal: ResearchProposal
+---
+```
+
+In the procedure, write `import types` and qualify each shared record with
+`types.`. The choice of the first experiment can stay in prose.
+
+```text
+import types
+
+---
+function: initialize_study_tree
+parameters:
+    proposal: types.ResearchProposal
+    run_seed: Number
+returns:
+    tree: types.ExperimentTree
 ---
 
 given a research proposal
@@ -80,8 +86,9 @@ initialize the study tree
 
 With Studio running from this repository, [open the study flow](http://127.0.0.1:8000/?file=examples/02-run-study.spe).
 The study and all ten linked subroutines declare their parameters and return
-types in frontmatter. Select a linked step to see its signature and procedure
-in a new tab. In your own flows, a link to a file you have yet
+types in frontmatter. Select a linked step to see its signature and procedure,
+or select `types.spe` under **Procedure context** to inspect the shared records.
+In your own flows, a link to a file you have yet
 to write opens a blank draft. To open your own
 flow, start Studio from your procedure directory and use `/?file=path/to/flow.spe`.
 Subroutine paths resolve relative to their containing file. Save your work in
@@ -148,12 +155,19 @@ return the search summary
 To use the parser directly:
 
 ```python
-from spe import parse
+from spe import parse, parse_file
 
 document = parse("given a baseline\nrun the experiment")
 assert document.given[0].text == "a baseline"
 assert document.body[0].line == 2
+
+study = parse_file("examples/02-run-study.spe")
+assert study.imports[0].name == "types"
 ```
+
+`parse_file` resolves imports beside the file. For unsaved text, pass the
+containing directory with `parse(source, base_dir=directory)`. Its default is
+the current working directory.
 
 Run parser checks with `python3 -m unittest discover -s tests` and flowchart
 checks with `node --test tests/flowchart.test.mjs`. Future work is tracked in the

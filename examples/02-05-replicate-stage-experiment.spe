@@ -1,67 +1,12 @@
+import types
+
 ---
 function: replicate_stage_experiment
 parameters:
-    selected_experiment: ExperimentNode
+    selected_experiment: types.ExperimentNode
     replication_seeds: list[Number]
 returns:
-    replication_results: ReplicationResults
----
-
----
-type: ExperimentReplicationInput
-selected_experiment: ExperimentNode
-replication_seeds: list[Number]
----
-
----
-type: ExperimentNode
-identifier: str
-runs: list[ExperimentRun]
----
-
----
-type: ExperimentRun
-plan: str
-experiment_script: str
-runtime_in_seconds: Number
-measurements: list[Measurement]
-training_curve_paths: list[str]
-data_paths: list[str]
-execution_feedback: str
-error_trace: str
-plotting_script: str
-figures: list[Figure]
-figure_critique: str
-status: str
----
-
----
-type: Measurement
-metric: str
-condition: str
-value: Number
----
-
----
-type: Figure
-filename: str
-description: str
----
-
----
-type: ReplicationResults
-replication_nodes: list[ExperimentNode]
-summary_statistics: list[ReplicationStatistic]
-aggregation_figures: list[Figure]
-aggregation_node: ExperimentNode
----
-
----
-type: ReplicationStatistic
-metric: str
-condition: str
-mean: Number
-standard_deviation: Number
+    replication_results: types.ReplicationResults
 ---
 
 use the selected experiment node as the parent for the replications

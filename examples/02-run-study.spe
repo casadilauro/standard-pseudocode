@@ -1,105 +1,18 @@
+import types
+
 ---
 function: conduct_study
 parameters:
-    proposal: ResearchProposal
+    proposal: types.ResearchProposal
     run_seed: Number
     study_runtime_limit_in_seconds: Number
-    stage_allocations: list[StageAllocation]
-    search_settings: SearchSettings
+    stage_allocations: list[types.StageAllocation]
+    search_settings: types.SearchSettings
     replication_seeds: list[Number]
     venue_template: str
     bibliography: str
 returns:
-    study_result: ReviewedManuscript | UnmetStageObjective
----
-
----
-type: ResearchProposal
-name: str
-title: str
-short_hypothesis: str
-related_work: str
-abstract: str
-experiments: list[str]
-risks_and_limitations: list[str]
----
-
----
-type: StageAllocation
-stage: Stage
-node_limit: Number
----
-
----
-type: Stage
-name: str
-objective: str
----
-
----
-type: SearchSettings
-parallel_batch_size: Number
-debug_probability: Number
-maximum_debug_depth: Number
----
-
----
-type: ReviewedManuscript
-manuscript: Manuscript
-automated_review: str
----
-
----
-type: Manuscript
-latex_source: str
-compiled_paper_path: str
----
-
----
-type: UnmetStageObjective
-log: StageLog
-unmet_objective: str
----
-
----
-type: StageLog
-stage: Stage
-nodes: list[ExperimentNode]
----
-
----
-type: ExperimentNode
-identifier: str
-runs: list[ExperimentRun]
----
-
----
-type: ExperimentRun
-plan: str
-experiment_script: str
-runtime_in_seconds: Number
-measurements: list[Measurement]
-training_curve_paths: list[str]
-data_paths: list[str]
-execution_feedback: str
-error_trace: str
-plotting_script: str
-figures: list[Figure]
-figure_critique: str
-status: str
----
-
----
-type: Measurement
-metric: str
-condition: str
-value: Number
----
-
----
-type: Figure
-filename: str
-description: str
+    study_result: types.ReviewedManuscript | types.UnmetStageObjective
 ---
 
 [initialize the preliminary investigation tree with an empty root](02-01-initialize-study-tree.typed.spe)
