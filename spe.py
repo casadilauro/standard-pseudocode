@@ -135,7 +135,7 @@ FIELD = re.compile(rf"({IDENTIFIER}): +(.+)")
 DESCRIPTION = re.compile(r"(?:a|an) (\S(?:.*\S)?) is,")
 LINK = re.compile(r"\[([^\[\]]*)\]\(([^()]*)\)")
 SPE_PATH = re.compile(r"(?!/)[^\\:?#\x00-\x1f]+\.spe")
-PRIMITIVES = {"str", "Number", "bool", "string", "number", "boolean"}
+PRIMITIVES = {"str", "Number", "bool", "string", "number", "boolean", "None"}
 
 
 def read_definitions(lines: list[str]) -> tuple[list[Record], list[Function], int]:
@@ -212,10 +212,10 @@ def parse(source: str) -> Document:
     field_groups.extend(group for fn in functions for group in (fn.parameters, fn.returns))
     for group in field_groups:
         for field in group:
-            if field.annotation not in annotations:
+            if any(member.strip() not in annotations for member in field.annotation.split("|")):
                 column = len(lines[field.line - 1].rstrip()) - len(field.annotation) + 1
                 raise ParseError(field.line, column,
-                                 f"Expected a primitive, declared type, or list[Type]. Got ‘{field.annotation}’.")
+                                 f"Expected a primitive, declared type, or list[Type] in each alternative. Got ‘{field.annotation}’.")
     context = []
     descriptions = []
     body = []

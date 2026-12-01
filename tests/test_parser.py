@@ -32,6 +32,17 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(doc.records, (Record("Draft", (), 2),))
         self.assertEqual(doc.functions, (Function("prepare", (), (), 5), Function("finish", (), (), 8)))
 
+    def test_return_annotation_checks_each_alternative(self):
+        prefix = "---\nfunction: select\nreturns:\n    result: "
+        suffix = "\n---\n---\ntype: Finding\nclaim: str\n---"
+        annotation = "Finding | list[Finding] | None"
+        returns = parse(prefix + annotation + suffix).functions[0].returns
+        self.assertEqual(returns, (Field("result", annotation, 4),))
+        for invalid in ("Finding | Missing", "| Finding", "Finding |", "Finding || None"):
+            with self.subTest(invalid=invalid), self.assertRaises(ParseError) as caught:
+                parse(prefix + invalid + suffix)
+            self.assertEqual(caught.exception.line, 4)
+
     def test_definition_diagnostics(self):
         for source, line in [
             ("---\ntype: Report\ntitle: str", 1),

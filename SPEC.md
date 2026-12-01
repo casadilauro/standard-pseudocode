@@ -49,7 +49,8 @@ given     = "given", whitespace, text, EOL ;
 description = ( "a " | "an " ), subject, " is,", EOL, prose ;
 subject   = ? nonblank name up to the final " is," ? ;
 prose     = ? one flush-left line, or lines indented four spaces with optional internal blank lines ? ;
-type_name = element | "list[", element, "]" ;
+type_name = member, { [ whitespace ], "|", [ whitespace ], member } ;
+member    = element | "list[", element, "]" ;
 element   = ? primitive or type declared anywhere in this document ? ;
 block     = statement, { statement } ;
 statement = action | if_block | loop | loop_control | return ;
@@ -82,7 +83,8 @@ EOL        = ? LF, CRLF, or end of input ? ;
 
 (* Fences and definition headers start in column 1. Type fields are flush
    left. Function fields are indented four spaces. Names are case-sensitive.
-   Primitives are str, Number and bool, with string, number and boolean as aliases.
+   Primitives are str, Number, bool and None, with string, number and boolean
+   as aliases for the first three.
    A whole-line subroutine link takes precedence over action text. Its target
    is relative to the containing file and may be defined later. *)
 
@@ -138,6 +140,8 @@ Each definition has its own pair of `---` lines at column 1. The first entry nam
 Definition and field names match `[A-Za-z_][A-Za-z0-9_]*` and are case-sensitive. Type names are unique within the document, as are function names. Each mapping has unique keys. The `type` key names the record and is reserved in its field mapping.
 
 Use the primitives `str`, `Number` and `bool`, or their alternate spellings `string`, `number` and `boolean`. A field can name any type declared in the same file, including one declared later, or a homogeneous list such as `list[Finding]`. The primitive names and `list` are reserved type names.
+
+Separate alternative types with `|`. For example, `ReviewedManuscript | UnmetStageObjective` describes the two outcomes of conducting a study. The primitive `None` denotes the absence of a value, as in `ExperimentNode | None` when the last stage has finished.
 
 Types appear only in frontmatter. Declare typed inputs under `parameters:` and typed outputs under `returns:`. A `given` line provides context in prose and preserves parentheses, as in `given the sample (before calibration)`.
 

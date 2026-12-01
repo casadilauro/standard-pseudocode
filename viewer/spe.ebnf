@@ -13,7 +13,8 @@ given     = "given", whitespace, text, EOL ;
 description = ( "a " | "an " ), subject, " is,", EOL, prose ;
 subject   = ? nonblank name up to the final " is," ? ;
 prose     = ? one flush-left line, or lines indented four spaces with optional internal blank lines ? ;
-type_name = element | "list[", element, "]" ;
+type_name = member, { [ whitespace ], "|", [ whitespace ], member } ;
+member    = element | "list[", element, "]" ;
 element   = ? primitive or type declared anywhere in this document ? ;
 block     = statement, { statement } ;
 statement = action | if_block | loop | loop_control | return ;
@@ -46,7 +47,8 @@ EOL        = ? LF, CRLF, or end of input ? ;
 
 (* Fences and definition headers start in column 1. Type fields are flush
    left. Function fields are indented four spaces. Names are case-sensitive.
-   Primitives are str, Number and bool, with string, number and boolean as aliases.
+   Primitives are str, Number, bool and None, with string, number and boolean
+   as aliases for the first three.
    A whole-line subroutine link takes precedence over action text. Its target
    is relative to the containing file and may be defined later. *)
 
