@@ -16,6 +16,6 @@ arguments:
 ---
 
 set the search objective to the current stage's objective for the proposal
-run 03-search-stage.spe from the current root with the proposal, the stage objective, the stage allocation, the remaining time and the search settings
+[search from the current root with the proposal, stage objective, stage allocation, remaining time and search settings](03-search-stage.spe)
 retain the stage tree and its experiment log
 return the log and the search outcome, including the qualifying experiments or the unmet objective

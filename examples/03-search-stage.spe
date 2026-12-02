@@ -1,0 +1,59 @@
+import types
+
+---
+id: search_stage
+is: function
+arguments:
+    parameters:
+        stage: types.Stage
+        root: types.ExperimentNode
+        proposal: types.ResearchProposal
+        node_allocation: number
+        remaining_study_time_in_seconds: number
+        search_settings: types.SearchSettings
+    returns:
+        tree: types.ExperimentTree
+        outcome: types.QualifyingStageResult | types.UnmetStageObjective
+---
+
+start the stage log with the root
+while the stage has node slots and computation time left,
+    start an empty batch of child experiments
+    for each available slot in this batch within the remaining allocation,
+        if this is the opening batch of the preliminary investigation,
+            queue an independent plan for a minimal working baseline from the proposal at the empty root
+            continue
+        if a buggy parent is eligible under the debug depth limit and the debug probability draw succeeds,
+            queue a debug child for that parent using its error trace or figure critique
+            continue
+        if the stage is hyperparameter tuning or ablation studies,
+            use the stage root as the parent
+        or if a non-buggy parent is available,
+            ask the evaluator to choose the most promising non-buggy parent by its metrics, training dynamics and plots
+        otherwise,
+            leave
+        if the stage is hyperparameter tuning,
+            choose an untried hyperparameter configuration for the baseline
+            record the configuration in the stage log
+            queue a tuning child for the chosen configuration
+        or if the stage is ablation studies,
+            choose an untried component or assumption to ablate
+            record the ablation condition in the stage log
+            queue an ablation child comparing that condition with the parent experiment
+        otherwise,
+            queue a refinement child that advances the stage objective from the chosen parent
+    if the batch is empty,
+        leave
+    [evaluate the queued child nodes concurrently](04-evaluate-node.spe)
+    attach each returned node to its own parent in the stage tree
+    enter the batch outcomes and resource use in the stage log
+    if the stage is preliminary investigation and a non-buggy node implements a working prototype,
+        return the stage tree and its working prototype candidates
+    or if the stage is hyperparameter tuning and training curves have converged with successful runs on at least two datasets,
+        return the stage tree and its stable baseline candidates
+    or if the stage is research agenda execution and runs finish much earlier than the time allotted,
+        suggest more complex experiments for subsequent refinements
+if the stage is research agenda execution or ablation studies,
+    if the stage exhausted its node or time allocation and has a non-buggy experiment addressing its objective,
+        return the stage tree and its non-buggy candidates addressing that objective
+return the stage tree with the unmet objective

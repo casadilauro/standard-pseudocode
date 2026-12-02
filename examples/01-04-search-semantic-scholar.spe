@@ -1,0 +1,18 @@
+import types
+
+---
+id: search_semantic_scholar
+is: function
+arguments:
+    parameters:
+        arguments: types.SearchArguments
+        search_tool_name: string
+    returns:
+        outcome: array[types.LiteratureResult] | string
+---
+
+submit the search query to Semantic Scholar
+if the request fails,
+    report the search error for the next reflection
+    return the search error
+return the retrieved papers

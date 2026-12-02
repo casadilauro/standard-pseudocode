@@ -11,12 +11,21 @@ arguments:
         final_figures: types.FinalFigures
 ---
 
-prompt = Write one stand-alone Python script to plot the findings for this proposal: {{ proposal }}. Read measurements from the exact NumPy paths in the summaries and use reported scalar values where needed. Follow the original code when interpreting measurements. Group related comparisons into labeled panels. Give each figure its own error handler. Save the final plots in figures/. Return the complete script.\n\nExperiment summaries:\n{{ summaries }}
+a plotting prompt is,
+    Write one stand-alone Python script to plot the findings for this proposal: {{ proposal }}. Read measurements from the exact NumPy paths in the summaries and use reported scalar values where needed. Follow the original code when interpreting measurements. Group related comparisons into labeled panels. Give each figure its own error handler. Save the final plots in figures/. Return the complete script.
+
+    Experiment summaries:
+    {{ summaries }}
+
+a figure description prompt is,
+    Describe what this figure shows. Identify the axes, compared conditions and visible trends for the manuscript writer.
+
+use the plotting prompt
 send the rendered prompt to the code generation model
 run the returned plotting script
 collect the filenames of the figures the script produced
 for each generated figure,
-    prompt = Describe what this figure shows. Identify the axes, compared conditions and visible trends for the manuscript writer.
+    use the figure description prompt
     send the prompt and the figure to the vision-language model
     pair its description with the figure filename
 return the filenames, descriptions and plotting script

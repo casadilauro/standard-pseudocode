@@ -1,0 +1,13 @@
+import types
+
+---
+id: collect_final_proposal
+is: function
+arguments:
+    parameters:
+        arguments: types.FinalizationArguments
+    returns:
+        proposal: types.ResearchProposal
+---
+
+return the idea field of the finalization arguments

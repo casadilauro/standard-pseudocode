@@ -10,6 +10,12 @@ arguments:
         automated_review: string
 ---
 
-prompt = Review the following scientific manuscript. Summarize its contribution, assess whether its experiments support its claims, and explain its strengths and weaknesses.\n\nManuscript:\n{{ manuscript }}
+a paper review prompt is,
+    Review the following scientific manuscript. Summarize its contribution, assess whether its experiments support its claims, and explain its strengths and weaknesses.
+
+    Manuscript:
+    {{ manuscript }}
+
+use the paper review prompt
 send the rendered prompt to the LLM paper reviewer
 return the automated review

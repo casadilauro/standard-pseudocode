@@ -1,0 +1,13 @@
+import types
+
+---
+id: obtain_search_query
+is: function
+arguments:
+    parameters:
+        arguments: types.SearchArguments
+    returns:
+        query: string
+---
+
+return the query from the search arguments

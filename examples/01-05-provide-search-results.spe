@@ -1,0 +1,20 @@
+import types
+
+---
+id: provide_search_results
+is: function
+arguments:
+    parameters:
+        papers: array[types.LiteratureResult]
+        search_error: string
+    returns:
+        last_tool_results: string
+---
+
+if the request failed,
+    return the tool name and error message
+if the search returned no papers,
+    return the text No papers found.
+sort the papers by descending citation count
+format the rank, title, authors, venue, year, citation count and abstract for each paper
+return the entries separated by blank lines as last_tool_results

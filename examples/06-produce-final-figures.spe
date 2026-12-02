@@ -1,0 +1,23 @@
+import types
+
+---
+id: produce_final_figures
+is: function
+arguments:
+    parameters:
+        proposal: types.ResearchProposal
+        summaries: types.StudySummaries
+    returns:
+        final_figures: types.FinalFigures
+---
+
+identify the comparisons that the manuscript can best present visually
+consult the original experiment and plotting code to determine what each stored value measures
+generate one stand-alone Python script covering the selected comparisons
+direct the script to use exact NumPy file paths from the summaries and summary values for individual numbers
+give each figure its own error handler so that a failed plot leaves the other plots available
+group related comparisons into panels with readable labels and legends
+run the script to save the final plots in the figures directory
+collect the filenames of the plots actually produced
+obtain vision-language descriptions of the final figures
+return the figure list, descriptions and plotting script

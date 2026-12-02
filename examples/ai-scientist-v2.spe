@@ -1,0 +1,6 @@
+given a research topic, the shared proposal archive and a reflection budget
+given the study budget, random seeds and submission format
+
+[generate and archive a research proposal for the topic](01-generate-idea.spe)
+[conduct the four-stage study and review its manuscript](02-run-study.spe)
+return the study result

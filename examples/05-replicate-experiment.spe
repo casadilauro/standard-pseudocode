@@ -1,0 +1,26 @@
+import types
+
+---
+id: replicate_experiment
+is: function
+arguments:
+    parameters:
+        selected_experiment: types.ExperimentNode
+        replication_seeds: array[number]
+    returns:
+        replication_nodes: array[types.ExperimentNode]
+        aggregation_node: types.ExperimentNode
+---
+
+for each seed in the replication seeds,
+    create a replication child that reruns the selected experiment with the same code and settings apart from its seed
+    execute the replication and retain its outcome and measurements
+create an aggregation node for the replication results
+if too few replications yielded comparable measurements to estimate variation,
+    record which measurements are missing
+    return the replication nodes and the incomplete aggregation node
+generate a Python aggregation script that reads the stored measurements for each condition
+calculate the mean and standard deviation across measured replicates for each metric using the script
+generate summary figures displaying the means and standard deviations
+store the script, figures and summary statistics in the aggregation node
+return the replication nodes and aggregation node

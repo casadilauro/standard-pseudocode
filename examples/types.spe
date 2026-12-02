@@ -286,3 +286,46 @@ arguments:
     log: StageLog
     unmet_objective: string
 ---
+
+---
+id: ArchivedProposal
+is: type
+arguments:
+    idea: ResearchProposal
+    score: array[number]
+---
+
+---
+id: FinalizationArguments
+is: type
+arguments:
+    idea: ResearchProposal
+---
+
+---
+id: IdeaAction
+is: type
+arguments:
+    action: string
+    arguments: SearchArguments | FinalizationArguments
+---
+
+---
+id: LiteratureResult
+is: type
+arguments:
+    paper_identifier: string
+    title: string
+    authors: array[string]
+    venue: string
+    year: array[number]
+    abstract: string
+    citation_count: array[number]
+---
+
+---
+id: SearchArguments
+is: type
+arguments:
+    query: string
+---
