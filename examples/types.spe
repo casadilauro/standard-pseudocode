@@ -346,3 +346,12 @@ arguments:
     caption: string
     referring_passages: array[string]
 ---
+
+---
+id: WorkshopSubmission
+is: type
+arguments:
+    proposal: ResearchProposal
+    study_seed: number
+    manuscript: Manuscript
+---

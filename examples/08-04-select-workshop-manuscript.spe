@@ -1,0 +1,22 @@
+import types
+
+---
+id: select_workshop_manuscript
+is: function
+arguments:
+    parameters:
+        proposal: types.ResearchProposal
+        study_seeds: array[number]
+        submission_format: types.SubmissionFormat
+    returns:
+        submission: types.WorkshopSubmission
+---
+
+given the study configuration and bibliography for the four-page workshop format
+for each whole-study seed chosen for this idea,
+    [conduct the autonomous study with this seed and the workshop format](02-run-study.spe)
+    if the study produced a complete manuscript,
+        keep the manuscript with its proposal and seed so its experiments can be inspected
+have researchers compare the complete manuscripts for this idea by coherence and scientific quality
+select one manuscript and retain its text as generated
+return the selected proposal, seed and manuscript

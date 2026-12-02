@@ -1,0 +1,15 @@
+import types
+
+---
+id: arrange_workshop_protocol
+is: function
+arguments:
+    parameters:
+        workshop_theme: string
+        submission_format: types.SubmissionFormat
+---
+
+obtain ethics approval for submitting AI-generated manuscripts to the workshop
+agree with the workshop organizers and ICLR leadership on blind review and withdrawal before publication
+arrange advance notice that some submissions may be AI-generated and an opt-out for reviewers
+keep the identities of the AI-generated submissions concealed from reviewers during peer review

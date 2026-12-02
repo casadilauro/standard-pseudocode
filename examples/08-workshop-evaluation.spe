@@ -12,20 +12,13 @@ arguments:
         researcher_assessments: array
 ---
 
-obtain ethics approval and arrange the blind review and withdrawal protocol with the workshop organizers and ICLR leadership
-use the workshop's focus on negative and unexpected results as the topic for idea generation
-[generate a batch of about twenty core machine learning ideas using the idea generation procedure](01-generate-idea.spe)
-change the topic prompt to emphasize applications of deep learning in real-world domains
-[generate a second batch of about twenty ideas using the idea generation procedure](01-generate-idea.spe)
-have the researchers select two ideas from the first batch and one from the second for theme fit, interest and distinct research directions
+given the shared proposal archive, reflection budget and whole-study seeds for the workshop runs
+
+[arrange ethics approval, blind review and post-review withdrawal](08-01-arrange-workshop-protocol.spe)
+[generate the core machine learning and applied idea batches](08-02-generate-workshop-batches.spe)
+[have researchers select two core ideas and one applied idea](08-03-select-workshop-ideas.spe)
 for each selected idea,
-    for each whole-study seed chosen for that idea,
-        [conduct an autonomous study of the selected idea using the four-page workshop format](02-run-study.spe)
-    have the researchers select one complete manuscript by coherence and scientific quality
-    retain the selected manuscript as generated
-include the three selected manuscripts in the workshop's blind review process with prior notice and an opt-out for reviewers
-collect the external reviews and workshop decisions
-for each selected submission that reaches the workshop acceptance threshold,
-    withdraw the manuscript before publication under the agreed protocol
-have the researchers inspect each submitted manuscript and its code for methodological soundness, support for claims, novelty and clarity
+    [conduct seeded studies and have researchers select one complete manuscript](08-04-select-workshop-manuscript.spe)
+[collect blind reviews and decisions and withdraw submissions that reach the acceptance threshold](08-05-collect-workshop-decisions.spe)
+[have researchers examine the submitted papers and the code behind their claims](08-06-assess-submitted-studies.spe)
 return the external review outcomes and the researchers' assessments

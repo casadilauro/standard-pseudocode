@@ -18,10 +18,7 @@ class StudioTests(unittest.TestCase):
         menu_paths = {root / path for path in re.findall(r'href="\?file=(examples/[^"]+\.spe)"', menu)}
         examples = root / "examples"
         overview = examples / "ai-scientist-v2.spe"
-        companion_views = {
-            examples / "08-workshop-evaluation.spe",
-        }
-        self.assertTrue((companion_views | {overview}).issubset(menu_paths))
+        self.assertIn(overview, menu_paths)
         pending = [overview]
         visited = set()
         while pending:
@@ -31,15 +28,16 @@ class StudioTests(unittest.TestCase):
             visited.add(path)
             doc = parse_file(path)
             self.assertTrue(doc.body or doc.records, path)
+            if path.name[:2].isdigit():
+                self.assertEqual(len(doc.functions), 1, path)
+                self.assertTrue(doc.functions[0].parameters and doc.body, path)
             for target in re.findall(r"^ *\[[^\]]+\]\(([^)]+)\)$", path.read_text(), re.MULTILINE):
                 pending.append(path.parent / target)
             pending.extend(path.with_name(module.name + ".spe") for module in doc.imports)
-        procedures = set(examples.glob("[0-9][0-9]-*.spe"))
-        self.assertEqual(visited, (procedures - companion_views) | {overview, examples / "types.spe"})
-        for path in menu_paths - visited:
-            self.assertTrue(parse_file(path).body, path)
-            for target in re.findall(r"^ *\[[^\]]+\]\(([^)]+)\)$", path.read_text(), re.MULTILINE):
-                self.assertIn(path.parent / target, visited)
+        self.assertEqual(visited, set(examples.glob("[0-9][0-9]-*.spe")) | {overview, examples / "types.spe"})
+        self.assertTrue(menu_paths <= visited)
+        for phase in range(1, 9):
+            self.assertTrue(any(examples.glob(f"{phase:02}-[0-9][0-9]-*.spe")), phase)
 
     def test_study_and_linked_subroutines_have_typed_signatures_and_bodies(self):
         root = Path(__file__).resolve().parents[1]

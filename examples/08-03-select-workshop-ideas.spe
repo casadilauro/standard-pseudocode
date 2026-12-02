@@ -1,0 +1,18 @@
+import types
+
+---
+id: select_workshop_ideas
+is: function
+arguments:
+    parameters:
+        workshop_theme: string
+        core_ideas: array[types.ResearchProposal]
+        applied_ideas: array[types.ResearchProposal]
+    returns:
+        selected_ideas: array[types.ResearchProposal]
+---
+
+have researchers compare proposals from both batches for fit with the workshop theme and potential interest
+select two proposals from the core batch and one from the applied batch that represent distinct directions
+retain the selected proposals as generated for the whole-study runs
+return the three selected proposals
