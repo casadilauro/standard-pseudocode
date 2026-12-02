@@ -1,10 +1,72 @@
 import unittest
 from pathlib import Path
 
-from spe import Action, Continue, Description, Document, Field, ForEach, Function, Given, If, Leave, Or, Otherwise, ParseError, Record, Return, While, parse
+from spe import Action, Continue, Description, Document, Field, ForEach, Function, Given, If, Leave, Or, Otherwise, ParseError, Record, Return, TypeRoot, While, parse
 
 
 class ParserTests(unittest.TestCase):
+    def test_declaration_envelope_and_procedure(self):
+        source = """---
+id: type
+is: null
+arguments: object
+---
+---
+id: ResearchTopic
+is: type
+arguments:
+    body: string
+---
+---
+is: function
+arguments:
+    parameters:
+        topic: ResearchTopic
+    returns:
+        pages: array[integer] | null
+id: investigate
+---
+given a draft
+a topic is,
+    prose while the scope is open
+[investigate the topic](next.spe)"""
+        doc = parse(source)
+        self.assertEqual(doc.type_root, TypeRoot(2))
+        self.assertEqual(doc.records, (Record("ResearchTopic", (Field("body", "string", 10),), 7),))
+        self.assertEqual(doc.functions, (Function("investigate", (Field("topic", "ResearchTopic", 16),),
+                                                  (Field("pages", "array[integer] | null", 18),), 19),))
+        self.assertEqual(doc.given, (Given("a draft", 21),))
+        self.assertEqual(doc.descriptions[0].name, "topic")
+        self.assertEqual(doc.body[0].target, "next.spe")
+
+    def test_bootstrap_sketches_and_empty_mappings(self):
+        bootstrap = "---\nid: type\nis: None\narguments: dict\n---"
+        self.assertEqual(parse(bootstrap).type_root, TypeRoot(2))
+        doc = parse("---\nid: Draft\nis: type\narguments: {}\n---\n"
+                    "---\nid: prepare\nis: function\narguments:\n    returns: {}\n---")
+        self.assertEqual(doc.records[0].fields, ())
+        self.assertEqual(doc.functions[0], Function("prepare", (), (), 7))
+
+    def test_invalid_declaration_envelopes(self):
+        prefix = "---\nid: Thing\n"
+        for contents, line in [
+            ("is: type", 2),
+            ("is: null\narguments: object", 3),
+            ("is: unknown\narguments: {}", 3),
+            ("is: type\narguments: object", 4),
+            ("is: type\narguments:", 4),
+            ("is: type\narguments: {}\n    body: string", 5),
+            ("is: type\narguments:\n    key: boolean\n    key: string", 6),
+            ("is: type\narguments:\n    body: Missing", 5),
+            ("is: function\narguments:\n    draft: string", 5),
+            ("is: function\narguments:\n    returns:\n    result: object", 5),
+            ("is: type\narguments: {}\nid: Again", 5),
+            ("is: type\narguments: {}\nextra: bad", 5),
+        ]:
+            with self.subTest(contents=contents), self.assertRaises(ParseError) as caught:
+                parse(prefix + contents + "\n---")
+            self.assertEqual(caught.exception.line, line)
+
     def test_frontmatter_and_ordered_inputs(self):
         source = (
             "---\nfunction: review_draft\nparameters:\n    draft: Report\nreturns:\n"

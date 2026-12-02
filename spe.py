@@ -35,6 +35,11 @@ class Field:
 
 
 @dataclass(frozen=True)
+class TypeRoot:
+    line: int
+
+
+@dataclass(frozen=True)
 class Record:
     name: str
     fields: tuple[Field, ...]
@@ -125,6 +130,7 @@ class Document:
     functions: tuple[Function, ...] = ()
     descriptions: tuple[Description, ...] = ()
     imports: tuple[Import, ...] = ()
+    type_root: TypeRoot | None = None
 
 
 class ParseError(ValueError):
@@ -141,18 +147,106 @@ LOOP_NAME = re.compile(r"[a-z][a-z0-9-]* loop")
 IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
 IMPORT = re.compile(r"import(?:[ \t]+(\S+))?")
 DEFINITION = re.compile(rf"(type|function): +({IDENTIFIER})")
-FIELD = re.compile(rf"({IDENTIFIER}): +(.+)")
+ENTRY = re.compile(rf"({IDENTIFIER}):(?: +(.+))?")
 DESCRIPTION = re.compile(r"(?:a|an) (\S(?:.*\S)?) is,")
 LINK = re.compile(r"\[([^\[\]]*)\]\(([^()]*)\)")
 SPE_PATH = re.compile(r"(?!/)[^\\:?#\x00-\x1f]+\.spe")
-PRIMITIVES = {"str", "Number", "bool", "string", "number", "boolean", "None"}
+PRIMITIVES = {"string", "number", "integer", "object", "array", "boolean", "null"}
+ALIASES = {"str": "string", "Number": "number", "dict": "object", "list": "array",
+           "bool": "boolean", "None": "null"}
 SOURCE_LIMIT = 1_048_576
 
 
-def read_definitions(lines: list[str]) -> tuple[list[Import], list[Record], list[Function], int]:
+@dataclass
+class Entry:
+    value: str
+    line: int
+    children: list[tuple[int, str]]
+
+
+def mapping(rows: list[tuple[int, str]], indent: int) -> dict[str, Entry]:
+    entries = {}
+    current = None
+    for line, raw in rows:
+        if raw.startswith(" " * (indent + 1)) and current and not current.value:
+            current.children.append((line, raw))
+            continue
+        match = ENTRY.fullmatch(raw[indent:]) if raw.startswith(" " * indent) else None
+        if not match:
+            raise ParseError(line, indent + 1, f"Write a mapping entry starting in column {indent + 1}.")
+        key, value = match.groups()
+        if key in entries:
+            raise ParseError(line, indent + 1, f"Duplicate key ‘{key}’.")
+        current = entries[key] = Entry(value or "", line, [])
+    return entries
+
+
+def fields(entries: dict[str, Entry]) -> tuple[Field, ...]:
+    for key, entry in entries.items():
+        if not entry.value:
+            raise ParseError(entry.line, 1, f"Add a type annotation for ‘{key}’.")
+    return tuple(Field(key, entry.value, entry.line) for key, entry in entries.items())
+
+
+def arguments_mapping(entry: Entry, indent: int) -> dict[str, Entry]:
+    if entry.value == "{}":
+        return {}
+    if entry.value or not entry.children:
+        raise ParseError(entry.line, 1, "Use a field mapping or ‘{}’ for an empty mapping.")
+    return mapping(entry.children, indent)
+
+
+def read_definition(rows: list[tuple[int, str]], opening: int) -> Record | Function | TypeRoot:
+    if not rows:
+        raise ParseError(opening, 1, "Add an ‘id’, ‘is’ and ‘arguments’ declaration.")
+    start, header = rows[0]
+    legacy = DEFINITION.fullmatch(header)
+    if legacy:
+        kind, name = legacy.groups()
+        entries = mapping(rows[1:], 0)
+        if kind == "type" and "type" in entries:
+            raise ParseError(entries["type"].line, 1, "Duplicate key ‘type’.")
+        indent = 0
+    else:
+        envelope = mapping(rows, 0)
+        for key in envelope:
+            if key not in {"id", "is", "arguments"}:
+                raise ParseError(envelope[key].line, 1, f"Unknown declaration key ‘{key}’.")
+        for key in ("id", "is", "arguments"):
+            if key not in envelope:
+                raise ParseError(start, 1, f"Missing ‘{key}’ in this declaration.")
+        identifier, parent, arguments = (envelope[k] for k in ("id", "is", "arguments"))
+        name, start, kind = identifier.value, identifier.line, parent.value
+        if not re.fullmatch(IDENTIFIER, name):
+            raise ParseError(start, 1, "Use an identifier for ‘id’.")
+        if name == "type" and kind in ("null", "None"):
+            if arguments.value not in ("object", "dict"):
+                raise ParseError(arguments.line, 1, "The type root takes ‘arguments: object’.")
+            return TypeRoot(start)
+        if kind not in ("type", "function"):
+            raise ParseError(parent.line, 1, "Use ‘is: type’ or ‘is: function’.")
+        indent = 4
+        entries = arguments_mapping(arguments, indent)
+
+    if kind == "type":
+        return Record(name, fields(entries), start)
+    sections = {}
+    for key, section in entries.items():
+        if key not in ("parameters", "returns"):
+            raise ParseError(section.line, indent + 1, "Place function fields under ‘parameters:’ or ‘returns:’.")
+        if legacy and not section.value and not section.children:
+            sections[key] = ()
+        else:
+            sections[key] = fields(arguments_mapping(section, indent + 4))
+    return Function(name, sections.get("parameters", ()), sections.get("returns", ()), start)
+
+
+def read_definitions(lines: list[str]):
     imports, records, functions = {}, [], []
-    names = {"type": set(PRIMITIVES) | {"list"}, "function": set()}
+    names = set()
+    type_root = None
     source = ((n, raw.rstrip()) for n, raw in enumerate(lines, 1) if raw.strip())
+    first_statement = len(lines)
     for opening, fence in source:
         if match := IMPORT.fullmatch(fence):
             name = match[1]
@@ -163,46 +257,30 @@ def read_definitions(lines: list[str]) -> tuple[list[Import], list[Record], list
             imports[name] = Import(name, opening)
             continue
         if fence != "---":
-            return list(imports.values()), records, functions, opening - 1
-        start, header = next(source, (opening, ""))
-        match = DEFINITION.fullmatch(header)
-        if not match:
-            raise ParseError(start, 1, "Start the definition with ‘type: Name’ or ‘function: name’.")
-        kind, name = match.groups()
-        if name in names[kind]:
-            raise ParseError(start, 1, f"The {kind} name ‘{name}’ is already in use.")
-        names[kind].add(name)
-
-        fields: dict[str, Field] = {}
-        sections: dict[str, dict[str, Field]] = {}
+            first_statement = opening - 1
+            break
+        rows = []
         for n, raw in source:
             if raw == "---":
                 break
-            if kind == "function" and raw in ("parameters:", "returns:"):
-                section = raw[:-1]
-                if section in sections:
-                    raise ParseError(n, 1, f"Duplicate ‘{section}’ section.")
-                fields = sections[section] = {}
-                continue
-            indent = 0 if kind == "type" else 4
-            if kind == "function" and not sections:
-                raise ParseError(n, 1, "Place function fields under ‘parameters:’ or ‘returns:’.")
-            field = FIELD.fullmatch(raw[indent:]) if raw.startswith(" " * indent) else None
-            if not field:
-                raise ParseError(n, indent + 1, f"Write ‘name: Type’ starting in column {indent + 1}.")
-            key, annotation = field.groups()
-            if key in fields or (kind == "type" and key == "type"):
-                raise ParseError(n, indent + 1, f"Duplicate field ‘{key}’ in ‘{name}’.")
-            fields[key] = Field(key, annotation, n)
+            rows.append((n, raw))
         else:
             raise ParseError(opening, 1, "Close this definition with ‘---’ on its own line.")
-        if kind == "type":
-            records.append(Record(name, tuple(fields.values()), start))
+        definition = read_definition(rows, opening)
+        if isinstance(definition, TypeRoot):
+            if type_root is not None:
+                raise ParseError(definition.line, 1, "Duplicate declaration of the type root.")
+            type_root = definition
         else:
-            parameters = tuple(sections.get("parameters", {}).values())
-            returns = tuple(sections.get("returns", {}).values())
-            functions.append(Function(name, parameters, returns, start))
-    return list(imports.values()), records, functions, len(lines)
+            name = definition.name
+            if name in names or name in PRIMITIVES or name in ALIASES or name in ("type", "function"):
+                raise ParseError(definition.line, 1, f"The name ‘{name}’ is already in use.")
+            names.add(name)
+            if isinstance(definition, Record):
+                records.append(definition)
+            else:
+                functions.append(definition)
+    return list(imports.values()), records, functions, type_root, first_statement
 
 
 def read_description(lines: list[str], header: int) -> tuple[str, int]:
@@ -275,11 +353,11 @@ def parse(source: str, *, base_dir: Path | str = ".") -> Document:
 
 def _parse(source: str, exports: Callable[[Import], tuple[str, ...]]) -> Document:
     lines = source.replace("\r\n", "\n").split("\n")
-    imports, records, functions, first_statement = read_definitions(lines)
-    types = PRIMITIVES.union(record.name for record in records)
+    imports, records, functions, type_root, first_statement = read_definitions(lines)
+    types = PRIMITIVES.union(ALIASES, (record.name for record in records))
     for module in imports:
         types.update(exports(module))
-    annotations = types | {f"list[{name}]" for name in types}
+    annotations = types | {f"{array}[{name}]" for array in ("array", "list") for name in types}
 
     field_groups = [record.fields for record in records]
     field_groups.extend(group for fn in functions for group in (fn.parameters, fn.returns))
@@ -288,7 +366,7 @@ def _parse(source: str, exports: Callable[[Import], tuple[str, ...]]) -> Documen
             if any(member.strip() not in annotations for member in field.annotation.split("|")):
                 column = len(lines[field.line - 1].rstrip()) - len(field.annotation) + 1
                 raise ParseError(field.line, column,
-                                 f"Expected a primitive, local or imported type, or list[Type] in each alternative. Got ‘{field.annotation}’.")
+                                 f"Expected a primitive, local or imported type, or array[Type] in each alternative. Got ‘{field.annotation}’.")
     context = []
     descriptions = []
     body = []
@@ -413,6 +491,6 @@ def _parse(source: str, exports: Callable[[Import], tuple[str, ...]]) -> Documen
                 body.append(Action(line, number))
     while parents:
         close_block()
-    if not body and not (records or functions or descriptions or imports):
+    if not body and not (records or functions or descriptions or imports or type_root):
         raise ParseError(len(lines), len(lines[-1]) + 1, "Add at least one statement.")
-    return Document(tuple(context), tuple(body), tuple(records), tuple(functions), tuple(descriptions), tuple(imports))
+    return Document(tuple(context), tuple(body), tuple(records), tuple(functions), tuple(descriptions), tuple(imports), type_root)

@@ -37,12 +37,16 @@ The editor’s **Grammar** tab displays the [standalone EBNF file](viewer/spe.eb
 (* Structured Procedural English v0 *)
 document  = { import | definition }, { given | description }, [ block ] ;
 import    = "import", whitespace, name, EOL ;
-definition = fence, ( record | function ), fence ;
+definition = fence, entry, entry, entry, fence ;
 fence     = "---", EOL ;
-record    = "type:", spaces, name, EOL, { field } ;
-function  = "function:", spaces, name, EOL, ( [ parameters ], [ returns ] | returns, parameters ) ;
-parameters = "parameters:", EOL, { "    ", field } ;
-returns    = "returns:", EOL, { "    ", field } ;
+entry     = "id:", spaces, name, EOL | "is:", spaces, kind, EOL | arguments ;
+kind      = "null" | "type" | "function" ;
+arguments = "arguments:", ( spaces, ( "object" | "{}" ), EOL | EOL, members ) ;
+members   = record_field, { record_field } | section, { section } ;
+record_field = "    ", field ;
+section   = "    ", ( "parameters:" | "returns:" ),
+            ( spaces, "{}", EOL | EOL, signature_field, { signature_field } ) ;
+signature_field = "        ", field ;
 field     = name, ":", spaces, type_name, EOL ;
 name      = ? ASCII letter or underscore, then zero or more ASCII letters, digits, or underscores ? ;
 spaces    = " ", { " " } ;
@@ -51,7 +55,7 @@ description = ( "a " | "an " ), subject, " is,", EOL, prose ;
 subject   = ? nonblank name up to the final " is," ? ;
 prose     = ? one flush-left line, or lines indented four spaces with optional internal blank lines ? ;
 type_name = member, { [ whitespace ], "|", [ whitespace ], member } ;
-member    = element | "list[", element, "]" ;
+member    = element | "array[", element, "]" ;
 element   = name | name, ".", name ;
 block     = statement, { statement } ;
 statement = action | if_block | loop | loop_control | return ;
@@ -82,10 +86,12 @@ EOL        = ? LF, CRLF, or end of input ? ;
    Start at column 1. INDENT adds four leading spaces after a block
    header. Each DEDENT removes one level, including at end of input. *)
 
-(* Fences and definition headers start in column 1. Type fields are flush
-   left. Function fields are indented four spaces. Names are case-sensitive.
-   Primitives are str, Number, bool and None, with string, number and boolean
-   as aliases for the first three.
+(* Each definition has exactly one id, is and arguments entry in any order.
+   The built-in type root has id type, is null and arguments object.
+   An is: type mapping contains record fields. An is: function mapping
+   contains at most one parameters and one returns section.
+   Use {} for an empty mapping. Names are case-sensitive.
+   Primitives are string, number, integer, object, array, boolean and null.
    An unqualified type names a primitive or local record. A qualified type
    names an imported module and a record declared in that module's .spe file.
    A whole-line subroutine link takes precedence over action text. Its target
@@ -110,49 +116,64 @@ EOL        = ? LF, CRLF, or end of input ? ;
 
 ## Type and function definitions
 
+Each declaration is a YAML mapping between two `---` lines at column 1. Its three keys may appear in any order. The `id` names the declaration, `is` identifies its kind, and `arguments` supplies the mapping that kind expects. SPE reads the mapping syntax shown here, with four spaces per level. Write `{}` for an empty mapping.
+
 ```text
 ---
-function: review_draft
-parameters:
-    draft: Report
-returns:
-    findings: list[Finding]
+id: type
+is: null
+arguments: object
 ---
 
 ---
-type: Report
-title: str
-results: list[Finding]
+id: ResearchTopic
+is: type
+arguments:
+    body: string
 ---
 
 ---
-type: Finding
-claim: str
-supporting_quotes: list[str]
+id: review_topic
+is: function
+arguments:
+    parameters:
+        topic: ResearchTopic
+    returns:
+        findings: array[string]
 ---
 
 given a baseline
-
-for each finding in the results of the draft,
-    compare the finding with the baseline
+compare the topic with the baseline
 return the findings
 ```
 
-Each definition has its own pair of `---` lines at column 1. The first entry names its kind and identifier. A `type:` block lists its fields at column 1. A `function:` block can contain a `parameters:` mapping and a `returns:` mapping in either order. Indent their named fields by four spaces. A name alone is a valid definition, so a file can acquire a signature, fields and a body in separate edits.
+The first block spells out the built-in type root. Its parent is YAML null and it accepts an object of field declarations. This block is optional. Every document can declare records with `is: type` and signatures with `is: function`. In a record, each argument names a field and its annotation. In a function, `parameters` and `returns` are optional mappings of named annotations.
 
-Definition and field names match `[A-Za-z_][A-Za-z0-9_]*` and are case-sensitive. Type names are unique within the document, as are function names. Each mapping has unique keys. The `type` key names the record and is reserved in its field mapping.
+Start a sketch with `arguments: {}` and fill it in as details settle. A declaration can stand alone. The procedure, `given` context, and `a … is,` descriptions below the frontmatter use ordinary SPE.
 
-Use the primitives `str`, `Number` and `bool`, or their alternate spellings `string`, `number` and `boolean`. A field can name any type declared in the same file, including one declared later, or a homogeneous list such as `list[Finding]`. The primitive names and `list` are reserved type names.
+Identifiers and field names match `[A-Za-z_][A-Za-z0-9_]*` and are case-sensitive. Each declaration ID is unique in its file. Built-in kinds, primitive names, and their accepted aliases are reserved IDs. Each mapping has unique keys. A record can have fields called `id`, `type`, `is`, or `arguments`.
 
-Separate alternative types with `|`. For example, `ReviewedManuscript | UnmetStageObjective` describes the two outcomes of conducting a study. The primitive `None` denotes the absence of a value, as in `ExperimentNode | None` when the last stage has finished.
+### Field annotations
 
-Types appear only in frontmatter. Declare typed inputs under `parameters:` and typed outputs under `returns:`. A `given` line provides context in prose and preserves parentheses, as in `given the sample (before calibration)`.
+| SPE primitive | Accepted JSON values |
+| --- | --- |
+| `string` | Text |
+| `number` | Any JSON number |
+| `integer` | Numbers with an integral value |
+| `object` | Objects with arbitrary string keys and JSON values |
+| `array` | Arrays with arbitrary JSON elements |
+| `boolean` | `true` or `false` |
+| `null` | The JSON null value |
+
+A field can also name a local record (including one declared later), an imported record such as `types.ResearchTopic`, or a homogeneous array such as `array[types.ResearchTopic]`. Separate alternatives with `|`, as in `ExperimentNode | null`. Every declared record field is required. A nullable field can hold null and its key must still be present. Additional object properties are allowed. The primitive vocabulary and object semantics follow [JSON Schema types](https://json-schema.org/understanding-json-schema/reference/type) and [object properties](https://json-schema.org/understanding-json-schema/reference/object).
+
+Existing documents can still use the earlier `type: Name` and `function: name` headers. The parser also accepts `str`, `Number`, `dict`, `list`, `bool`, and `None` for `string`, `number`, `object`, `array`, `boolean`, and `null`, respectively, including `list[T]` for `array[T]`.
 
 ## Importing types
 
 Write `import types` at column 1 to load `types.spe` from the directory containing the current file. Imports can appear before, between, or after the frontmatter blocks, ahead of the first `given`, description, or step. Use one identifier per import.
 
-An annotation such as `types.ExperimentNode` refers to the `type: ExperimentNode` declaration in that file. Qualified names work in fields, parameters, returns, lists, and unions. Unqualified names resolve to local records or primitives. A module exports its own records, and resolves their fields using its own imports. Missing modules, unknown types, duplicate imports, and import cycles are parse errors. Subroutine links still refer to procedures independently of type imports.
+An annotation such as `types.ExperimentNode` refers to the record with `id: ExperimentNode` in that file. Qualified names work in fields, parameters, returns, lists, and unions. Unqualified names resolve to local records or primitives. A module exports its own records, and resolves their fields using its own imports. Missing modules, unknown types, duplicate imports, and import cycles are parse errors. Subroutine links still refer to procedures independently of type imports.
 
 ## Prose descriptions
 
@@ -170,7 +191,7 @@ compare each acceptable sample with the baseline
 
 Write `a <name> is,` or `an <name> is,` at the top level before the steps. The next nonblank line supplies the description. A flush-left line is the entire description. Four leading spaces open a multiline description that extends to the next dedent. Internal blank lines and extra indentation are part of its text. Colons, parentheses and words like `if` and `return` are literal inside a description.
 
-Studio shows descriptions and givens in source order above the diagram steps. A description can stand alone in a draft. As fields become known, write them in a `type:` or `function:` frontmatter block and keep the open details in prose below it.
+Studio shows descriptions and givens in source order above the diagram steps. A description can stand alone in a draft. As fields become known, write them under `arguments` in the frontmatter and keep the open details in prose below it.
 
 ## Linked subroutines
 
@@ -208,7 +229,8 @@ The editor’s AST view serializes the parsed document as JSON. Each object has 
 
 | Type | Fields in addition to `type` |
 | --- | --- |
-| `Document` | `imports`, `records`, `functions`, `descriptions`, `given`, `body` |
+| `Document` | `type_root` (the explicit `TypeRoot` or `null`), `imports`, `records`, `functions`, `descriptions`, `given`, `body` |
+| `TypeRoot` | `line` (the `id` line) |
 | `Import` | `name`, `line` |
 | `Record` | `name`, `fields`, `line` |
 | `Function` | `name`, `parameters`, `returns`, `line` |

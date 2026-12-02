@@ -1,12 +1,16 @@
 (* Structured Procedural English v0 *)
 document  = { import | definition }, { given | description }, [ block ] ;
 import    = "import", whitespace, name, EOL ;
-definition = fence, ( record | function ), fence ;
+definition = fence, entry, entry, entry, fence ;
 fence     = "---", EOL ;
-record    = "type:", spaces, name, EOL, { field } ;
-function  = "function:", spaces, name, EOL, ( [ parameters ], [ returns ] | returns, parameters ) ;
-parameters = "parameters:", EOL, { "    ", field } ;
-returns    = "returns:", EOL, { "    ", field } ;
+entry     = "id:", spaces, name, EOL | "is:", spaces, kind, EOL | arguments ;
+kind      = "null" | "type" | "function" ;
+arguments = "arguments:", ( spaces, ( "object" | "{}" ), EOL | EOL, members ) ;
+members   = record_field, { record_field } | section, { section } ;
+record_field = "    ", field ;
+section   = "    ", ( "parameters:" | "returns:" ),
+            ( spaces, "{}", EOL | EOL, signature_field, { signature_field } ) ;
+signature_field = "        ", field ;
 field     = name, ":", spaces, type_name, EOL ;
 name      = ? ASCII letter or underscore, then zero or more ASCII letters, digits, or underscores ? ;
 spaces    = " ", { " " } ;
@@ -15,7 +19,7 @@ description = ( "a " | "an " ), subject, " is,", EOL, prose ;
 subject   = ? nonblank name up to the final " is," ? ;
 prose     = ? one flush-left line, or lines indented four spaces with optional internal blank lines ? ;
 type_name = member, { [ whitespace ], "|", [ whitespace ], member } ;
-member    = element | "list[", element, "]" ;
+member    = element | "array[", element, "]" ;
 element   = name | name, ".", name ;
 block     = statement, { statement } ;
 statement = action | if_block | loop | loop_control | return ;
@@ -46,10 +50,12 @@ EOL        = ? LF, CRLF, or end of input ? ;
    Start at column 1. INDENT adds four leading spaces after a block
    header. Each DEDENT removes one level, including at end of input. *)
 
-(* Fences and definition headers start in column 1. Type fields are flush
-   left. Function fields are indented four spaces. Names are case-sensitive.
-   Primitives are str, Number, bool and None, with string, number and boolean
-   as aliases for the first three.
+(* Each definition has exactly one id, is and arguments entry in any order.
+   The built-in type root has id type, is null and arguments object.
+   An is: type mapping contains record fields. An is: function mapping
+   contains at most one parameters and one returns section.
+   Use {} for an empty mapping. Names are case-sensitive.
+   Primitives are string, number, integer, object, array, boolean and null.
    An unqualified type names a primitive or local record. A qualified type
    names an imported module and a record declared in that module's .spe file.
    A whole-line subroutine link takes precedence over action text. Its target
