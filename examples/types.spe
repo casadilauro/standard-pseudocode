@@ -337,3 +337,12 @@ arguments:
     parent: ExperimentNode
     child_experiment_task: string
 ---
+
+---
+id: RenderedFigure
+is: type
+arguments:
+    screenshot_path: string
+    caption: string
+    referring_passages: array[string]
+---

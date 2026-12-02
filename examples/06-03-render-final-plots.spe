@@ -1,0 +1,13 @@
+---
+id: render_final_plots
+is: function
+arguments:
+    parameters:
+        plotting_script: string
+    returns:
+        filenames: array[string]
+---
+
+run the plotting script against the stored experiment data
+collect the filenames written to the figures directory by this run
+return the filenames of the plots actually produced

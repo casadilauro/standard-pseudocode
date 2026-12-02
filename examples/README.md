@@ -9,8 +9,8 @@ Follow one research topic from idea generation to a reviewed manuscript. With St
 | [Search a stage](03-search-stage.spe) | See how a batch gets its parents, which children to queue and when a stage ends. |
 | [Evaluate a node](04-evaluate-node.spe) | Inspect experiment execution, stored measurements, plotting and figure critique. |
 | [Replicate an experiment](05-replicate-experiment.spe) | Rerun a selected node with new seeds and aggregate comparable measurements. |
-| [Produce final figures](06-produce-final-figures.spe) | Follow the figure-making procedure. The [study step](02-08-produce-paper-figures.spe) includes the plotting and description prompts. |
-| [Write the manuscript](07-write-manuscript.spe) | Follow drafting, compilation and reflection. The [study step](02-09-write-and-reflect-on-manuscript.spe) includes the drafting and review prompts. |
+| [Produce final figures](06-produce-final-figures.spe) | Trace a comparison to its stored data, open the [plotting prompt](06-02-write-final-plotting-script.spe), or inspect how a generated plot gets its [description](06-04-describe-final-figure.spe). |
+| [Write the manuscript](07-write-manuscript.spe) | Follow the [first draft](07-01-draft-manuscript.spe) through compilation, [figure review](07-04-review-rendered-figure.spe) and [revision](07-05-reflect-on-manuscript.spe). |
 | [Evaluate workshop submissions](08-workshop-evaluation.spe) | Follow the researchers’ idea selection, repeated studies, blind review and withdrawal protocol. |
 
 The reconstruction reports these stage allocations and stopping conditions.

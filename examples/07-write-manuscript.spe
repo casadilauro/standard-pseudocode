@@ -15,20 +15,14 @@ arguments:
         manuscript: types.Manuscript
 ---
 
-ask the writing model for a complete LaTeX draft in a single pass using the supplied template
-ground claims including negative or inconclusive findings in the measured results and citations in the supplied bibliography
-compile the draft
+[draft the complete manuscript from the proposal and measured results](07-01-draft-manuscript.spe)
+[compile the first draft and retain the LaTeX diagnostics](07-02-compile-manuscript.spe)
 for each available reflection round,
-    collect LaTeX diagnostics, unresolved figure references, unused plots and the compiled main-text page count
+    [inspect the compiled paper for page count, figure references and unused plots](07-03-inspect-compiled-draft.spe)
     for each figure rendered in the manuscript,
-        extract a screenshot with its caption
-        collect passages that refer to that figure by number
-        ask the vision-language model to describe the image and assess its readability, caption accuracy and discussion in light of the abstract
-    compare figure contents and descriptions across the main text and appendix for duplication
-    ask the reasoning model to review the manuscript against the experiment summaries, figure reviews, diagnostics and venue limits
+        [review its screenshot, caption and referring passages in light of the abstract](07-04-review-rendered-figure.spe)
+    [review the full manuscript and request a revision if needed](07-05-reflect-on-manuscript.spe)
     if the model concludes reflection is complete,
         leave
-    revise the full LaTeX manuscript to address the identified issues
-    update the discussion wherever figures were combined, moved or removed
-    compile the revised manuscript
-return the manuscript source and compiled paper
+    [compile the revised manuscript and retain its diagnostics for the next round](07-02-compile-manuscript.spe)
+return the current manuscript source and compiled paper

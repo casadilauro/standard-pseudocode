@@ -1,0 +1,23 @@
+import types
+
+---
+id: inspect_compiled_draft
+is: function
+arguments:
+    parameters:
+        manuscript: types.Manuscript
+        final_figures: types.FinalFigures
+        latex_diagnostics: string
+    returns:
+        abstract: string
+        rendered_figures: array[types.RenderedFigure]
+        compilation_findings: string
+---
+
+read the abstract and count the compiled main-text pages
+identify unresolved figure references and available plots the manuscript does not use
+for each figure rendered in the main text or appendix,
+    extract its screenshot and caption
+    collect the passages that refer to that figure by number
+    retain the screenshot, caption and passages together
+return the abstract, rendered figures and the compilation findings including diagnostics and page count

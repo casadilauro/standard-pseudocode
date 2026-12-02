@@ -1,0 +1,19 @@
+import types
+
+---
+id: describe_final_figure
+is: function
+arguments:
+    parameters:
+        filename: string
+    returns:
+        figure: types.Figure
+---
+
+a figure description prompt is,
+    Describe what this figure shows. Identify the axes, compared conditions and visible trends for the manuscript writer.
+
+open the generated plot at the supplied filename
+send the plot and the figure description prompt to the vision-language model
+pair its description of the axes, compared conditions and visible trends with the filename
+return the described figure

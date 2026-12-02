@@ -11,13 +11,9 @@ arguments:
         final_figures: types.FinalFigures
 ---
 
-identify the comparisons that the manuscript can best present visually
-consult the original experiment and plotting code to determine what each stored value measures
-generate one stand-alone Python script covering the selected comparisons
-direct the script to use exact NumPy file paths from the summaries and summary values for individual numbers
-give each figure its own error handler so that a failed plot leaves the other plots available
-group related comparisons into panels with readable labels and legends
-run the script to save the final plots in the figures directory
-collect the filenames of the plots actually produced
-obtain vision-language descriptions of the final figures
-return the figure list, descriptions and plotting script
+[choose the comparisons to plot and trace them to their stored measurements](06-01-choose-figure-comparisons.spe)
+[generate one plotting script for the selected comparisons](06-02-write-final-plotting-script.spe)
+[run the script and collect the plots it actually produced](06-03-render-final-plots.spe)
+for each generated figure,
+    [describe the figure for the manuscript writer](06-04-describe-final-figure.spe)
+return the figure filenames and descriptions together with the plotting script

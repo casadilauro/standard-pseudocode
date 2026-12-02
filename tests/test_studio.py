@@ -19,8 +19,6 @@ class StudioTests(unittest.TestCase):
         examples = root / "examples"
         overview = examples / "ai-scientist-v2.spe"
         companion_views = {
-            examples / "06-produce-final-figures.spe",
-            examples / "07-write-manuscript.spe",
             examples / "08-workshop-evaluation.spe",
         }
         self.assertTrue((companion_views | {overview}).issubset(menu_paths))

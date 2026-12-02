@@ -1,0 +1,42 @@
+import types
+
+---
+id: reflect_on_manuscript
+is: function
+arguments:
+    parameters:
+        manuscript: types.Manuscript
+        summaries: types.StudySummaries
+        rendered_figures: array[types.RenderedFigure]
+        figure_reviews: array[string]
+        compilation_findings: string
+        submission_format: types.SubmissionFormat
+    returns:
+        revised_latex: string | null
+---
+
+a revision prompt is,
+    Review this manuscript against the measured results, figure reviews and venue limits. Correct unsupported claims, unclear captions, duplicated figures and LaTeX issues. Update the discussion when figures move or change. Return the revised full LaTeX manuscript, or indicate that reflection is complete.
+
+    Manuscript:
+    {{ manuscript }}
+
+    Results:
+    {{ summaries }}
+
+    Figure reviews and duplicates:
+    {{ figure_findings }}
+
+    Diagnostics and page count:
+    {{ compilation_findings }}
+
+    Main-text page limit: {{ page_limit }}
+
+compare the figures and their descriptions across the main text and appendix for duplication
+combine duplicate findings with the individual figure reviews
+render the revision prompt with the manuscript, measured results, figure findings, diagnostics and page limit
+ask the reasoning model to review the full manuscript against this evidence
+if the model concludes reflection is complete,
+    return no revision
+use the revised full LaTeX manuscript, including updated discussion wherever figures moved, were combined or were removed
+return the revised source
