@@ -1,0 +1,21 @@
+import types
+
+---
+id: prepare_node_script
+is: function
+arguments:
+    parameters:
+        parent: types.ExperimentNode
+        child_experiment_task: string
+    returns:
+        plan: string
+        experiment_script: string
+---
+
+give the language model the child task and the available code, measurements and feedback from its parent
+ask for a concrete plan for this child
+generate a Python script that implements the plan from data preparation through training and evaluation
+if the required dataset supports loading from Hugging Face Hub,
+    use datasets.load_dataset and the dataset's supplied splits in the script
+instruct the script to save the training and validation losses and measured metrics in NumPy files
+return the plan and experiment script

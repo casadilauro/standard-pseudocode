@@ -1,0 +1,17 @@
+import types
+
+---
+id: run_seeded_replication
+is: function
+arguments:
+    parameters:
+        selected_experiment: types.ExperimentNode
+        seed: number
+    returns:
+        replication: types.ExperimentNode
+---
+
+create a replication child of the selected experiment
+use the selected experiment's code, data and settings with the supplied random seed
+execute the replication and retain its outcome, measurements and data paths in the child
+return the replication node

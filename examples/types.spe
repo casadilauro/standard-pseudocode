@@ -329,3 +329,11 @@ is: type
 arguments:
     query: string
 ---
+
+---
+id: QueuedExperiment
+is: type
+arguments:
+    parent: ExperimentNode
+    child_experiment_task: string
+---

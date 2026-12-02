@@ -1,0 +1,18 @@
+import types
+
+---
+id: summarize_replicate_variation
+is: function
+arguments:
+    parameters:
+        replications: array[types.ExperimentNode]
+        aggregation_node: types.ExperimentNode
+    returns:
+        aggregation_node: types.ExperimentNode
+---
+
+generate a Python aggregation script that reads the stored measurements for each condition
+run the script to calculate the mean and standard deviation across measured replicates for each metric
+generate summary figures showing those means and standard deviations
+store the script, summary statistics and figures in the aggregation node
+return the aggregation node

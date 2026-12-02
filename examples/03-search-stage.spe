@@ -16,37 +16,14 @@ arguments:
         outcome: types.QualifyingStageResult | types.UnmetStageObjective
 ---
 
-start the stage log with the root
+given the configured runtime limit for one experiment node
+
+start the stage tree and stage log with the current root
 while the stage has node slots and computation time left,
-    start an empty batch of child experiments
-    for each available slot in this batch within the remaining allocation,
-        if this is the opening batch of the preliminary investigation,
-            queue an independent plan for a minimal working baseline from the proposal at the empty root
-            continue
-        if a buggy parent is eligible under the debug depth limit and the debug probability draw succeeds,
-            queue a debug child for that parent using its error trace or figure critique
-            continue
-        if the stage is hyperparameter tuning or ablation studies,
-            use the stage root as the parent
-        or if a non-buggy parent is available,
-            ask the evaluator to choose the most promising non-buggy parent by its metrics, training dynamics and plots
-        otherwise,
-            leave
-        if the stage is hyperparameter tuning,
-            choose an untried hyperparameter configuration for the baseline
-            record the configuration in the stage log
-            queue a tuning child for the chosen configuration
-        or if the stage is ablation studies,
-            choose an untried component or assumption to ablate
-            record the ablation condition in the stage log
-            queue an ablation child comparing that condition with the parent experiment
-        otherwise,
-            queue a refinement child that advances the stage objective from the chosen parent
+    [fill a batch from the stage root, previous nodes and remaining allocation](03-01-plan-stage-batch.spe)
     if the batch is empty,
         leave
-    [evaluate the queued child nodes concurrently](04-evaluate-node.spe)
-    attach each returned node to its own parent in the stage tree
-    enter the batch outcomes and resource use in the stage log
+    [evaluate the batch concurrently, attach each child to its parent and record resource use](03-03-evaluate-stage-batch.spe)
     if the stage is preliminary investigation and a non-buggy node implements a working prototype,
         return the stage tree and its working prototype candidates
     or if the stage is hyperparameter tuning and training curves have converged with successful runs on at least two datasets,

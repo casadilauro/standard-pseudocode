@@ -1,0 +1,25 @@
+import types
+
+---
+id: choose_stage_variant
+is: function
+arguments:
+    parameters:
+        stage: types.Stage
+        parent: types.ExperimentNode
+        log: types.StageLog
+    returns:
+        experiment: types.QueuedExperiment
+        log: types.StageLog
+---
+
+if the stage is hyperparameter tuning,
+    choose a hyperparameter configuration for the baseline that is absent from the stage log
+    record the configuration so later slots in this batch also skip it
+    return the parent, the tuning task and the updated log
+if the stage is ablation studies,
+    choose a component or assumption that has yet to be ablated in this stage
+    record the ablation condition in the stage log
+    return the parent, the task comparing that condition with the parent experiment, and the updated log
+use the parent's results and the stage objective to specify a refinement
+return the parent, the refinement task and the stage log

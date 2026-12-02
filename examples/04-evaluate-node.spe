@@ -12,29 +12,12 @@ arguments:
         node: types.ExperimentNode
 ---
 
-ask the language model for a concrete plan for this child using its task and its parent's available evidence
-generate a Python experiment script implementing the plan from data preparation through training and evaluation
-if the required dataset supports loading from Hugging Face Hub,
-    use datasets.load_dataset and the dataset's supplied splits in the script
-instruct the script to save measurements including training and validation losses and metrics in NumPy files
-run the script in a Python interpreter within the node runtime limit
-record the plan, script, runtime and execution outcome in the child node
-if the experiment fails,
-    store the error trace in the node
-    mark the node as buggy
-    return the node
-record the measured metrics and the language model's feedback on the run
-generate a plotting script from the experiment code and its saved measurements
-run the plotting script
-store the plotting script and the paths of the figures it produced
-if plotting fails,
-    store the plotting error in the node
-    mark the node as buggy
-    return the node
-ask the vision-language model to inspect the figures for legibility and misleading presentation
-record the figure critique in the node
-if the reviewer flags a figure issue,
-    mark the node as buggy
-otherwise,
-    mark the node as non-buggy
+[plan the child experiment and generate its Python script](04-01-prepare-node-script.spe)
+[execute the script within the node runtime limit and record its outcome](04-02-execute-node-script.spe)
+if the experiment failed,
+    return the buggy node
+[plot the saved measurements and record the produced figures or plotting error](04-03-plot-node-measurements.spe)
+if plotting failed,
+    return the buggy node
+[review the figures and classify the node](04-04-review-node-figures.spe)
 return the node

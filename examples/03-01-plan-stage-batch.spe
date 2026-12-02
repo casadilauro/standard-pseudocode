@@ -1,0 +1,33 @@
+import types
+
+---
+id: plan_stage_batch
+is: function
+arguments:
+    parameters:
+        stage: types.Stage
+        tree: types.ExperimentTree
+        log: types.StageLog
+        remaining_slots: number
+        search_settings: types.SearchSettings
+    returns:
+        batch: array[types.QueuedExperiment]
+        log: types.StageLog
+---
+
+start an empty batch with at most the configured batch size and the remaining node slots
+for each available slot in this batch,
+    if this is the opening batch of the preliminary investigation,
+        queue an independent minimal baseline plan from the proposal at the empty root
+        continue
+    if a buggy parent is eligible under the depth limit and the debug probability draw succeeds,
+        queue a debug child for that parent using its error trace or figure critique
+        continue
+    if the stage is hyperparameter tuning or ablation studies,
+        use the stage root as the parent
+    or if a non-buggy parent is available,
+        ask the evaluator to choose the most promising non-buggy parent by its metrics, training dynamics and plots
+    otherwise,
+        leave
+    [queue an untried tuning or ablation condition, or a refinement for the stage objective](03-02-choose-stage-variant.spe)
+return the queued parent and task pairs and the updated stage log

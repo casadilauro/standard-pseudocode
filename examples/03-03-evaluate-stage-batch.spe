@@ -1,0 +1,22 @@
+import types
+
+---
+id: evaluate_stage_batch
+is: function
+arguments:
+    parameters:
+        batch: array[types.QueuedExperiment]
+        tree: types.ExperimentTree
+        log: types.StageLog
+        runtime_limit_in_seconds: number
+    returns:
+        tree: types.ExperimentTree
+        log: types.StageLog
+---
+
+for each queued experiment in parallel,
+    [evaluate the child task using its own parent and node runtime limit](04-evaluate-node.spe)
+    retain the returned child with its originating parent
+after the batch finishes, attach each returned node to its parent in the stage tree
+enter the batch outcomes and resource use in the stage log
+return the updated tree and log

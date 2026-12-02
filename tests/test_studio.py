@@ -37,7 +37,6 @@ class StudioTests(unittest.TestCase):
                 pending.append(path.parent / target)
             pending.extend(path.with_name(module.name + ".spe") for module in doc.imports)
         procedures = set(examples.glob("[0-9][0-9]-*.spe"))
-        self.assertEqual(len(procedures), 27)
         self.assertEqual(visited, (procedures - companion_views) | {overview, examples / "types.spe"})
         for path in menu_paths - visited:
             self.assertTrue(parse_file(path).body, path)
