@@ -90,10 +90,12 @@ a first experiment is,
 initialize the study tree
 ```
 
-With Studio running from this repository, [open the study flow](http://127.0.0.1:8000/?file=examples/02-run-study.spe).
-The study and all ten linked subroutines declare their parameters and return
-types in frontmatter. Select a linked step to see its signature and procedure,
-or select `types.spe` under **Procedure context** to inspect the shared records.
+With Studio running from this repository, choose **AI Scientist v2 example → Overview**.
+Follow a topic through idea generation, stage search, replication, writing and review.
+The same menu opens the workshop evaluation and shared type library. Select a linked
+step to see its procedure, or expand a signature, record or multiline prompt to
+read it alongside the diagram. [Open the example in Studio](http://127.0.0.1:8000/?file=examples/ai-scientist-v2.spe) · [Reading guide](examples/README.md)
+
 In your own flows, a link to a file you have yet
 to write opens a blank draft. To open your own
 flow, start Studio from your procedure directory and use `/?file=path/to/flow.spe`.

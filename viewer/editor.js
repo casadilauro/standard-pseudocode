@@ -25,6 +25,28 @@ async function loadGrammar() {
   }
 }
 
+function disclosure(label, ...contents) {
+  const item = document.createElement("li");
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = label;
+  details.append(summary, ...contents);
+  item.append(details);
+  return item;
+}
+
+function fieldList(fields) {
+  const list = document.createElement("dl");
+  for (const field of fields) {
+    const name = document.createElement("dt");
+    const annotation = document.createElement("dd");
+    name.textContent = field.name;
+    annotation.textContent = field.annotation;
+    list.append(name, annotation);
+  }
+  return list;
+}
+
 async function update(version) {
   try {
     const url = sourcePath ? "/parse?" + new URLSearchParams({file: sourcePath}) : "/parse";
@@ -52,18 +74,34 @@ async function update(version) {
       item.append("Imported types from ", link);
       givens.append(item);
     }
-    const fields = entries => entries.map(f => `${f.name}: ${f.annotation}`).join(", ");
     for (const fn of result.functions) {
-      const item = document.createElement("li");
-      item.textContent = `${fn.name}(${fields(fn.parameters)})` + (fn.returns.length ? " → " + fields(fn.returns) : "");
-      givens.append(item);
+      const signature = document.createDocumentFragment();
+      for (const [label, fields] of [["Parameters", fn.parameters], ["Returns", fn.returns]]) {
+        if (!fields.length) continue;
+        const heading = document.createElement("h4");
+        heading.textContent = label;
+        signature.append(heading, fieldList(fields));
+      }
+      givens.append(disclosure(fn.name + "(…)", signature));
+    }
+    if (result.type_root) givens.append(disclosure("type", "is: null\narguments: object"));
+    for (const record of result.records) {
+      givens.append(disclosure(record.name, fieldList(record.fields)));
     }
     const context = [...result.given, ...result.descriptions].sort((a, b) => a.line - b.line);
     for (const entry of context) {
+      if (entry.type === "Description" && entry.text.includes("\n")) {
+        const prose = document.createElement("p");
+        prose.textContent = entry.text;
+        givens.append(disclosure(entry.name, prose));
+        continue;
+      }
       const item = document.createElement("li");
       item.textContent = entry.type === "Description" ? `${entry.name} — ${entry.text}` : entry.text;
       givens.append(item);
     }
+    document.querySelector("#context h3").textContent =
+      result.records.length && !result.body.length ? "Definitions" : "Procedure context";
     document.querySelector("#context").hidden = !givens.childElementCount;
     document.querySelector("#givens").replaceChildren(givens);
     flow.hidden = false;
@@ -108,3 +146,7 @@ async function openSource() {
 }
 openSource();
 loadGrammar();
+// Studio can also serve a project directory without the bundled example.
+const examples = document.querySelector(".examples");
+const overview = new URL(examples.querySelector("a").href);
+fetch("/source" + overview.search).then(response => { examples.hidden = !response.ok; }).catch(() => {});

@@ -15,6 +15,15 @@ header { padding: 20px 4vw; gap: 22px; border-bottom: 1px solid var(--line); bac
 h1, h2, h3, p, ul, ol { margin: 0; }
 h1 { font: 600 23px/1.2 "DM Sans", system-ui, sans-serif; letter-spacing: -.05em; }
 .language, #hint { color: #57685d; font-size: 13px; }
+.examples { position: relative; margin-inline-start: auto; font-size: 14px; }
+summary { cursor: pointer; }
+.examples summary { padding: 5px 10px; border: 1px solid var(--line); border-radius: 5px; }
+.examples nav {
+  position: absolute; z-index: 1; inset-inline-end: 0; width: max-content;
+  margin-top: 4px; padding: 5px; background: #fff; border: 1px solid var(--line); border-radius: 5px;
+}
+.examples a { display: block; padding: 4px 12px; color: #265e78; }
+.examples a:hover, .examples a:focus-visible { background: #eff4ed; }
 main { display: grid; grid-template-columns: 1fr 1.2fr; min-height: calc(100vh - 80px); }
 section { min-width: 0; display: flex; flex-direction: column; }
 .heading { justify-content: space-between; padding: 18px 30px; border-bottom: 1px solid var(--line); }
@@ -61,7 +70,17 @@ ul { padding-left: 19px; font-size: 14px; }
 #flow a { color: inherit; }
 #flow a[target] text { fill: #265e78; text-decoration: underline; }
 #flow a[target]:focus-visible rect { stroke: #265e78; stroke-width: 3; }
-#givens li { overflow-wrap: anywhere; white-space: pre-wrap; }
+#givens { list-style: none; padding: 0; }
+#givens li { overflow-wrap: anywhere; white-space: pre-wrap; padding-block: 4px; }
+#givens li + li { border-top: 1px solid var(--line); }
+#givens summary { font-weight: 600; }
+#givens details[open] > summary { margin-bottom: 6px; }
+#givens h4 { margin: 8px 0 2px; font-size: 13px; }
+#givens dl {
+  margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 2px 12px; font: 12px/1.6 var(--mono);
+}
+#givens dd { margin: 0; color: #526357; }
 @media (max-width: 720px) {
   header { padding: 14px 20px; flex-wrap: wrap; gap: 6px 16px; }
   main { grid-template-columns: 1fr; }

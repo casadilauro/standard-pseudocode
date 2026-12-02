@@ -8,9 +8,42 @@ from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
 from main import Editor, SOURCE_LIMIT
+from spe import parse_file
 
 
 class StudioTests(unittest.TestCase):
+    def test_example_menu_and_diagram_links_reach_the_full_reconstruction(self):
+        root = Path(__file__).resolve().parents[1]
+        menu = (root / "viewer/index.html").read_text()
+        menu_paths = {root / path for path in re.findall(r'href="\?file=(examples/[^"]+\.spe)"', menu)}
+        examples = root / "examples"
+        overview = examples / "ai-scientist-v2.spe"
+        companion_views = {
+            examples / "06-produce-final-figures.spe",
+            examples / "07-write-manuscript.spe",
+            examples / "08-workshop-evaluation.spe",
+        }
+        self.assertTrue((companion_views | {overview}).issubset(menu_paths))
+        pending = [overview]
+        visited = set()
+        while pending:
+            path = pending.pop()
+            if path in visited:
+                continue
+            visited.add(path)
+            doc = parse_file(path)
+            self.assertTrue(doc.body or doc.records, path)
+            for target in re.findall(r"^ *\[[^\]]+\]\(([^)]+)\)$", path.read_text(), re.MULTILINE):
+                pending.append(path.parent / target)
+            pending.extend(path.with_name(module.name + ".spe") for module in doc.imports)
+        procedures = set(examples.glob("[0-9][0-9]-*.spe"))
+        self.assertEqual(len(procedures), 27)
+        self.assertEqual(visited, (procedures - companion_views) | {overview, examples / "types.spe"})
+        for path in menu_paths - visited:
+            self.assertTrue(parse_file(path).body, path)
+            for target in re.findall(r"^ *\[[^\]]+\]\(([^)]+)\)$", path.read_text(), re.MULTILINE):
+                self.assertIn(path.parent / target, visited)
+
     def test_study_and_linked_subroutines_have_typed_signatures_and_bodies(self):
         root = Path(__file__).resolve().parents[1]
         study = Path("examples/02-run-study.spe")

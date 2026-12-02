@@ -302,7 +302,7 @@ Line 5’s Yes edge implements the `continue` on line 6. Line 7’s Yes edge imp
 
 ## Diagram
 
-The diagram lists function signatures, givens and prose descriptions as context. Its reachable control-flow nodes are actions, decisions, and returns. Each action refers to its source occurrence. Two paths that resume at the same instruction point to one node. Two separately written actions with identical wording remain distinct.
+The diagram lists imported modules, declared records, function signatures, givens and prose descriptions as context. Expand a record to see its fields, a function to see its parameters and returns, or a multiline description to read its text. The reachable control-flow nodes are actions, decisions, and returns. Each action refers to its source occurrence. Two paths that resume at the same instruction point to one node. Two separately written actions with identical wording remain distinct.
 
 The editor draws an `if` chain as a vertical sequence of pastel yellow diamonds. A matching branch body usually appears to the right. When a nested `leave` needs the left-hand exit line, the editor can place the body below its guard and route the guard’s No path around it on the right. A branch that returns ends at its own rounded terminal.
 
