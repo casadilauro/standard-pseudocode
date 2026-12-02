@@ -1,12 +1,14 @@
 import types
 
 ---
-function: seed_next_stage
-parameters:
-    selected_experiment: types.ExperimentNode
-    remaining_stages: list[types.Stage]
-returns:
-    next_stage_root: types.ExperimentNode | None
+id: seed_next_stage
+is: function
+arguments:
+    parameters:
+        selected_experiment: types.ExperimentNode
+        remaining_stages: array[types.Stage]
+    returns:
+        next_stage_root: types.ExperimentNode | null
 ---
 
 if another stage follows,

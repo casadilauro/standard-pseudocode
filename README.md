@@ -50,14 +50,18 @@ it across procedures. For example, put these records in a sibling `types.spe`.
 
 ```text
 ---
-type: ResearchProposal
-title: str
-experiments: list[str]
+id: ResearchProposal
+is: type
+arguments:
+    title: string
+    experiments: array[string]
 ---
 
 ---
-type: ExperimentTree
-proposal: ResearchProposal
+id: ExperimentTree
+is: type
+arguments:
+    proposal: ResearchProposal
 ---
 ```
 
@@ -68,12 +72,14 @@ In the procedure, write `import types` and qualify each shared record with
 import types
 
 ---
-function: initialize_study_tree
-parameters:
-    proposal: types.ResearchProposal
-    run_seed: Number
-returns:
-    tree: types.ExperimentTree
+id: initialize_study_tree
+is: function
+arguments:
+    parameters:
+        proposal: types.ResearchProposal
+        run_seed: number
+    returns:
+        tree: types.ExperimentTree
 ---
 
 given a research proposal
@@ -168,6 +174,13 @@ assert study.imports[0].name == "types"
 `parse_file` resolves imports beside the file. For unsaved text, pass the
 containing directory with `parse(source, base_dir=directory)`. Its default is
 the current working directory.
+
+Export a record as JSON Schema, including the types it references. The output
+can be used with a JSON Schema validator or a Pydantic model generator.
+
+```sh
+python3 -m spe_schema examples/types.spe ExperimentTree
+```
 
 Run parser checks with `python3 -m unittest discover -s tests` and flowchart
 checks with `node --test tests/flowchart.test.mjs`. Future work is tracked in the

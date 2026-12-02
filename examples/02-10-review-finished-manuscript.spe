@@ -1,11 +1,13 @@
 import types
 
 ---
-function: review_finished_manuscript
-parameters:
-    manuscript: types.Manuscript
-returns:
-    automated_review: str
+id: review_finished_manuscript
+is: function
+arguments:
+    parameters:
+        manuscript: types.Manuscript
+    returns:
+        automated_review: string
 ---
 
 prompt = Review the following scientific manuscript. Summarize its contribution, assess whether its experiments support its claims, and explain its strengths and weaknesses.\n\nManuscript:\n{{ manuscript }}

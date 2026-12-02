@@ -1,12 +1,14 @@
 import types
 
 ---
-function: replicate_stage_experiment
-parameters:
-    selected_experiment: types.ExperimentNode
-    replication_seeds: list[Number]
-returns:
-    replication_results: types.ReplicationResults
+id: replicate_stage_experiment
+is: function
+arguments:
+    parameters:
+        selected_experiment: types.ExperimentNode
+        replication_seeds: array[number]
+    returns:
+        replication_results: types.ReplicationResults
 ---
 
 use the selected experiment node as the parent for the replications

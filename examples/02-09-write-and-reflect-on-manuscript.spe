@@ -1,16 +1,18 @@
 import types
 
 ---
-function: write_and_reflect_on_manuscript
-parameters:
-    proposal: types.ResearchProposal
-    summaries: types.StudySummaries
-    final_figures: types.FinalFigures
-    bibliography: str
-    submission_format: types.SubmissionFormat
-    reflection_rounds: Number
-returns:
-    manuscript: types.Manuscript
+id: write_and_reflect_on_manuscript
+is: function
+arguments:
+    parameters:
+        proposal: types.ResearchProposal
+        summaries: types.StudySummaries
+        final_figures: types.FinalFigures
+        bibliography: string
+        submission_format: types.SubmissionFormat
+        reflection_rounds: number
+    returns:
+        manuscript: types.Manuscript
 ---
 
 prompt = Write the complete LaTeX manuscript in one pass using {{ venue_template }}. Report the measured findings, including negative or inconclusive results. Use the supplied bibliography and available figure filenames. Keep the main text within {{ page_limit }} pages.\n\nProposal:\n{{ proposal }}\n\nExperiment summaries:\n{{ summaries }}\n\nBibliography:\n{{ bibliography }}\n\nFinal figures and descriptions:\n{{ figures }}\n\nPlotting script:\n{{ plotting_script }}

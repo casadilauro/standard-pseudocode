@@ -1,12 +1,14 @@
 import types
 
 ---
-function: produce_paper_figures
-parameters:
-    proposal: types.ResearchProposal
-    summaries: types.StudySummaries
-returns:
-    final_figures: types.FinalFigures
+id: produce_paper_figures
+is: function
+arguments:
+    parameters:
+        proposal: types.ResearchProposal
+        summaries: types.StudySummaries
+    returns:
+        final_figures: types.FinalFigures
 ---
 
 prompt = Write one stand-alone Python script to plot the findings for this proposal: {{ proposal }}. Read measurements from the exact NumPy paths in the summaries and use reported scalar values where needed. Follow the original code when interpreting measurements. Group related comparisons into labeled panels. Give each figure its own error handler. Save the final plots in figures/. Return the complete script.\n\nExperiment summaries:\n{{ summaries }}

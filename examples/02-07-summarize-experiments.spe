@@ -1,11 +1,13 @@
 import types
 
 ---
-function: summarize_experiments
-parameters:
-    stage_records: list[types.StageRecord]
-returns:
-    summaries: types.StudySummaries
+id: summarize_experiments
+is: function
+arguments:
+    parameters:
+        stage_records: array[types.StageRecord]
+    returns:
+        summaries: types.StudySummaries
 ---
 
 group the preliminary investigation and tuning records under baseline

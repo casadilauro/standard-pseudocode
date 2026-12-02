@@ -1,220 +1,288 @@
 ---
-type: ExperimentNode
-identifier: str
-runs: list[ExperimentRun]
+id: type
+is: null
+arguments: object
 ---
 
 ---
-type: ExperimentReplicationInput
-selected_experiment: ExperimentNode
-replication_seeds: list[Number]
+id: ExperimentNode
+is: type
+arguments:
+    identifier: string
+    runs: array[ExperimentRun]
 ---
 
 ---
-type: ExperimentRun
-plan: str
-experiment_script: str
-runtime_in_seconds: Number
-measurements: list[Measurement]
-training_curve_paths: list[str]
-data_paths: list[str]
-execution_feedback: str
-error_trace: str
-plotting_script: str
-figures: list[Figure]
-figure_critique: str
-status: str
+id: ExperimentReplicationInput
+is: type
+arguments:
+    selected_experiment: ExperimentNode
+    replication_seeds: array[number]
 ---
 
 ---
-type: ExperimentSelectionInput
-stage_objective: str
-qualifying_experiments: list[ExperimentNode]
+id: ExperimentRun
+is: type
+arguments:
+    plan: string
+    experiment_script: string
+    runtime_in_seconds: number
+    measurements: array[Measurement]
+    training_curve_paths: array[string]
+    data_paths: array[string]
+    execution_feedback: string
+    error_trace: string
+    plotting_script: string
+    figures: array[Figure]
+    figure_critique: string
+    status: string
 ---
 
 ---
-type: ExperimentSummarizationInput
-stage_records: list[StageRecord]
+id: ExperimentSelectionInput
+is: type
+arguments:
+    stage_objective: string
+    qualifying_experiments: array[ExperimentNode]
 ---
 
 ---
-type: ExperimentSummary
-findings: str
-measurements: list[Measurement]
-replication_statistics: list[ReplicationStatistic]
-experiment_code: list[str]
-plotting_code: list[str]
-figures: list[Figure]
-data_paths: list[str]
+id: ExperimentSummarizationInput
+is: type
+arguments:
+    stage_records: array[StageRecord]
 ---
 
 ---
-type: ExperimentTree
-proposal: ResearchProposal
-root: ExperimentNode
-nodes: list[ExperimentNode]
+id: ExperimentSummary
+is: type
+arguments:
+    findings: string
+    measurements: array[Measurement]
+    replication_statistics: array[ReplicationStatistic]
+    experiment_code: array[string]
+    plotting_code: array[string]
+    figures: array[Figure]
+    data_paths: array[string]
 ---
 
 ---
-type: Figure
-filename: str
-description: str
+id: ExperimentTree
+is: type
+arguments:
+    proposal: ResearchProposal
+    root: ExperimentNode
+    nodes: array[ExperimentNode]
 ---
 
 ---
-type: FigurePreparationInput
-proposal: ResearchProposal
-summaries: StudySummaries
+id: Figure
+is: type
+arguments:
+    filename: string
+    description: string
 ---
 
 ---
-type: FinalFigures
-figures: list[Figure]
-plotting_script: str
+id: FigurePreparationInput
+is: type
+arguments:
+    proposal: ResearchProposal
+    summaries: StudySummaries
 ---
 
 ---
-type: Manuscript
-latex_source: str
-compiled_paper_path: str
+id: FinalFigures
+is: type
+arguments:
+    figures: array[Figure]
+    plotting_script: string
 ---
 
 ---
-type: ManuscriptReviewInput
-manuscript: Manuscript
+id: Manuscript
+is: type
+arguments:
+    latex_source: string
+    compiled_paper_path: string
 ---
 
 ---
-type: ManuscriptWritingInput
-proposal: ResearchProposal
-summaries: StudySummaries
-final_figures: FinalFigures
-bibliography: str
-submission_format: SubmissionFormat
-reflection_rounds: Number
+id: ManuscriptReviewInput
+is: type
+arguments:
+    manuscript: Manuscript
 ---
 
 ---
-type: Measurement
-metric: str
-condition: str
-value: Number
+id: ManuscriptWritingInput
+is: type
+arguments:
+    proposal: ResearchProposal
+    summaries: StudySummaries
+    final_figures: FinalFigures
+    bibliography: string
+    submission_format: SubmissionFormat
+    reflection_rounds: number
 ---
 
 ---
-type: QualifyingStageResult
-log: StageLog
-qualifying_experiments: list[ExperimentNode]
+id: Measurement
+is: type
+arguments:
+    metric: string
+    condition: string
+    value: number
 ---
 
 ---
-type: ReplicationResults
-replication_nodes: list[ExperimentNode]
-summary_statistics: list[ReplicationStatistic]
-aggregation_figures: list[Figure]
-aggregation_node: ExperimentNode
+id: QualifyingStageResult
+is: type
+arguments:
+    log: StageLog
+    qualifying_experiments: array[ExperimentNode]
 ---
 
 ---
-type: ReplicationStatistic
-metric: str
-condition: str
-mean: Number
-standard_deviation: Number
+id: ReplicationResults
+is: type
+arguments:
+    replication_nodes: array[ExperimentNode]
+    summary_statistics: array[ReplicationStatistic]
+    aggregation_figures: array[Figure]
+    aggregation_node: ExperimentNode
 ---
 
 ---
-type: ResearchProposal
-name: str
-title: str
-short_hypothesis: str
-related_work: str
-abstract: str
-experiments: list[str]
-risks_and_limitations: list[str]
+id: ReplicationStatistic
+is: type
+arguments:
+    metric: string
+    condition: string
+    mean: number
+    standard_deviation: number
 ---
 
 ---
-type: ReviewedManuscript
-manuscript: Manuscript
-automated_review: str
+id: ResearchProposal
+is: type
+arguments:
+    name: string
+    title: string
+    short_hypothesis: string
+    related_work: string
+    abstract: string
+    experiments: array[string]
+    risks_and_limitations: array[string]
 ---
 
 ---
-type: SearchSettings
-parallel_batch_size: Number
-debug_probability: Number
-maximum_debug_depth: Number
+id: ReviewedManuscript
+is: type
+arguments:
+    manuscript: Manuscript
+    automated_review: string
 ---
 
 ---
-type: Stage
-name: str
-objective: str
+id: SearchSettings
+is: type
+arguments:
+    parallel_batch_size: number
+    debug_probability: number
+    maximum_debug_depth: number
 ---
 
 ---
-type: StageAllocation
-stage: Stage
-node_limit: Number
+id: Stage
+is: type
+arguments:
+    name: string
+    objective: string
 ---
 
 ---
-type: StageCheckpoint
-selected_experiment: ExperimentNode
-log: StageLog
+id: StageAllocation
+is: type
+arguments:
+    stage: Stage
+    node_limit: number
 ---
 
 ---
-type: StageCheckpointInput
-completed_stage: Stage
-selected_experiment: ExperimentNode
-log: StageLog
+id: StageCheckpoint
+is: type
+arguments:
+    selected_experiment: ExperimentNode
+    log: StageLog
 ---
 
 ---
-type: StageHandoffInput
-selected_experiment: ExperimentNode
-remaining_stages: list[Stage]
+id: StageCheckpointInput
+is: type
+arguments:
+    completed_stage: Stage
+    selected_experiment: ExperimentNode
+    log: StageLog
 ---
 
 ---
-type: StageLog
-stage: Stage
-nodes: list[ExperimentNode]
+id: StageHandoffInput
+is: type
+arguments:
+    selected_experiment: ExperimentNode
+    remaining_stages: array[Stage]
 ---
 
 ---
-type: StageRecord
-log: StageLog
-replication_results: ReplicationResults
+id: StageLog
+is: type
+arguments:
+    stage: Stage
+    nodes: array[ExperimentNode]
 ---
 
 ---
-type: StageSearchInput
-stage: Stage
-root: ExperimentNode
-proposal: ResearchProposal
-node_allocation: Number
-remaining_study_time_in_seconds: Number
-search_settings: SearchSettings
+id: StageRecord
+is: type
+arguments:
+    log: StageLog
+    replication_results: ReplicationResults
 ---
 
 ---
-type: StudySummaries
-baseline: ExperimentSummary
-research: ExperimentSummary
-ablation: ExperimentSummary
+id: StageSearchInput
+is: type
+arguments:
+    stage: Stage
+    root: ExperimentNode
+    proposal: ResearchProposal
+    node_allocation: number
+    remaining_study_time_in_seconds: number
+    search_settings: SearchSettings
 ---
 
 ---
-type: SubmissionFormat
-venue_template: str
-main_text_page_limit: Number
+id: StudySummaries
+is: type
+arguments:
+    baseline: ExperimentSummary
+    research: ExperimentSummary
+    ablation: ExperimentSummary
 ---
 
 ---
-type: UnmetStageObjective
-log: StageLog
-unmet_objective: str
+id: SubmissionFormat
+is: type
+arguments:
+    venue_template: string
+    main_text_page_limit: number
+---
+
+---
+id: UnmetStageObjective
+is: type
+arguments:
+    log: StageLog
+    unmet_objective: string
 ---

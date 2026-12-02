@@ -1,16 +1,18 @@
 import types
 
 ---
-function: search_stage_tree
-parameters:
-    stage: types.Stage
-    root: types.ExperimentNode
-    proposal: types.ResearchProposal
-    node_allocation: Number
-    remaining_study_time_in_seconds: Number
-    search_settings: types.SearchSettings
-returns:
-    stage_result: types.QualifyingStageResult | types.UnmetStageObjective
+id: search_stage_tree
+is: function
+arguments:
+    parameters:
+        stage: types.Stage
+        root: types.ExperimentNode
+        proposal: types.ResearchProposal
+        node_allocation: number
+        remaining_study_time_in_seconds: number
+        search_settings: types.SearchSettings
+    returns:
+        stage_result: types.QualifyingStageResult | types.UnmetStageObjective
 ---
 
 set the search objective to the current stage's objective for the proposal

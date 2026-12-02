@@ -1,12 +1,14 @@
 import types
 
 ---
-function: initialize_study_tree
-parameters:
-    proposal: types.ResearchProposal
-    run_seed: Number
-returns:
-    tree: types.ExperimentTree
+id: initialize_study_tree
+is: function
+arguments:
+    parameters:
+        proposal: types.ResearchProposal
+        run_seed: number
+    returns:
+        tree: types.ExperimentTree
 ---
 
 initialize the tree search random choices with the run seed

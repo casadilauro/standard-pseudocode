@@ -1,13 +1,15 @@
 import types
 
 ---
-function: checkpoint_stage
-parameters:
-    completed_stage: types.Stage
-    selected_experiment: types.ExperimentNode
-    log: types.StageLog
-returns:
-    checkpoint: types.StageCheckpoint
+id: checkpoint_stage
+is: function
+arguments:
+    parameters:
+        completed_stage: types.Stage
+        selected_experiment: types.ExperimentNode
+        log: types.StageLog
+    returns:
+        checkpoint: types.StageCheckpoint
 ---
 
 save the selected experiment node in the checkpoint for this stage

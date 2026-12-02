@@ -1,12 +1,14 @@
 import types
 
 ---
-function: select_stage_experiment
-parameters:
-    stage_objective: str
-    qualifying_experiments: list[types.ExperimentNode]
-returns:
-    selected_experiment: types.ExperimentNode
+id: select_stage_experiment
+is: function
+arguments:
+    parameters:
+        stage_objective: string
+        qualifying_experiments: array[types.ExperimentNode]
+    returns:
+        selected_experiment: types.ExperimentNode
 ---
 
 for each qualifying node,

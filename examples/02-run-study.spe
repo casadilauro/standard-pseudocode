@@ -1,18 +1,20 @@
 import types
 
 ---
-function: conduct_study
-parameters:
-    proposal: types.ResearchProposal
-    run_seed: Number
-    study_runtime_limit_in_seconds: Number
-    stage_allocations: list[types.StageAllocation]
-    search_settings: types.SearchSettings
-    replication_seeds: list[Number]
-    venue_template: str
-    bibliography: str
-returns:
-    study_result: types.ReviewedManuscript | types.UnmetStageObjective
+id: conduct_study
+is: function
+arguments:
+    parameters:
+        proposal: types.ResearchProposal
+        run_seed: number
+        study_runtime_limit_in_seconds: number
+        stage_allocations: array[types.StageAllocation]
+        search_settings: types.SearchSettings
+        replication_seeds: array[number]
+        venue_template: string
+        bibliography: string
+    returns:
+        study_result: types.ReviewedManuscript | types.UnmetStageObjective
 ---
 
 [initialize the preliminary investigation tree with an empty root](02-01-initialize-study-tree.typed.spe)
