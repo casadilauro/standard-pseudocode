@@ -325,10 +325,16 @@ def parse_file(path: Path | str) -> Document:
 
 def parse(source: str, *, base_dir: Path | str = ".") -> Document:
     """Resolve each named import from base_dir for this parse only."""
-    cache: dict[str, tuple[str, ...]] = {}
+    document, _ = parse_modules(source, base_dir=base_dir)
+    return document
+
+
+def parse_modules(source: str, *, base_dir: Path | str) -> tuple[Document, dict[str, Document]]:
+    """Parse a document and the sibling modules reachable through its imports."""
+    cache: dict[str, Document] = {}
     visiting: list[str] = []
 
-    def exports(module: Import) -> tuple[str, ...]:
+    def load(module: Import) -> Document:
         name = module.name
         if name in cache:
             return cache[name]
@@ -338,25 +344,24 @@ def parse(source: str, *, base_dir: Path | str = ".") -> Document:
         visiting.append(name)
         try:
             path = project_path(Path(base_dir).resolve(), name + ".spe")
-            imported = _parse(read_source(path).decode("utf-8"), exports)
+            cache[name] = _parse(read_source(path).decode("utf-8"), load)
         except ParseError as error:
             raise ParseError(module.line, 1, f"{name}.spe:{error.line}:{error.column}: {error}") from error
         except (OSError, UnicodeError, OverflowError, RuntimeError) as error:
             raise ParseError(module.line, 1, f"Cannot import {name}.spe: {error}") from error
         finally:
             visiting.pop()
-        cache[name] = tuple(f"{name}.{record.name}" for record in imported.records)
         return cache[name]
 
-    return _parse(source, exports)
+    return _parse(source, load), cache
 
 
-def _parse(source: str, exports: Callable[[Import], tuple[str, ...]]) -> Document:
+def _parse(source: str, load: Callable[[Import], Document]) -> Document:
     lines = source.replace("\r\n", "\n").split("\n")
     imports, records, functions, type_root, first_statement = read_definitions(lines)
     types = PRIMITIVES.union(ALIASES, (record.name for record in records))
     for module in imports:
-        types.update(exports(module))
+        types.update(f"{module.name}.{record.name}" for record in load(module).records)
     annotations = types | {f"{array}[{name}]" for array in ("array", "list") for name in types}
 
     field_groups = [record.fields for record in records]

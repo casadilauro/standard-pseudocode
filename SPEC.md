@@ -169,6 +169,22 @@ A field can also name a local record (including one declared later), an imported
 
 Existing documents can still use the earlier `type: Name` and `function: name` headers. The parser also accepts `str`, `Number`, `dict`, `list`, `bool`, and `None` for `string`, `number`, `object`, `array`, `boolean`, and `null`, respectively, including `list[T]` for `array[T]`.
 
+### JSON Schema export
+
+Save the example above as `topic.spe` and run `python3 -m spe_schema topic.spe ResearchTopic`. The output is a JSON Schema for values of that record.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ResearchTopic",
+  "type": "object",
+  "properties": {"body": {"type": "string"}},
+  "required": ["body"]
+}
+```
+
+The exporter translates `array[T]` into an array with an `items` schema and a union into `anyOf`. It includes referenced records in `$defs`, resolves imported fields in their declaring module, and uses `$ref` for recursion. The resulting file can serve as input to a Pydantic model generator. [JSON Schema references and definitions](https://json-schema.org/understanding-json-schema/structuring)
+
 ## Importing types
 
 Write `import types` at column 1 to load `types.spe` from the directory containing the current file. Imports can appear before, between, or after the frontmatter blocks, ahead of the first `given`, description, or step. Use one identifier per import.
