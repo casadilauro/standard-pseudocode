@@ -1,8 +1,7 @@
 from pathlib import Path
 import unittest
 
-from irl import parse
-from spe import ParseError
+from irl import ParseError, parse
 
 
 class IRLTests(unittest.TestCase):

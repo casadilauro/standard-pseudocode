@@ -1,9 +1,8 @@
-// Build each block backwards so a leave can point straight at the step after its loop.
+// Build each block backwards from its continuation.
 export function lowerControlFlow(body) {
   if (!body.length) return {entry: null, nodes: []};
   const end = {id: 0};
   const nodes = new Map([[0, {id: 0, type: "Return", text: "return", lane: 0, edges: []}]]);
-  const loopExits = new Map();
   function endOf(statements, header) {
     const last = statements.at(-1);
     return last?.condition_line ?? nodes.get(last?.line)?.block?.end ?? last?.line ?? header;
@@ -21,14 +20,6 @@ export function lowerControlFlow(body) {
   function block(statements, next, lane) {
     for (let i = statements.length - 1; i >= 0; i--) {
       const node = statements[i];
-      if (node.type === "Leave") {
-        next = {...loopExits.get(node.target_line), leave: node.line, leaveLoop: node.target_line};
-        continue;
-      }
-      if (node.type === "Continue") {
-        next = {id: node.target_line, continue: node.line};
-        continue;
-      }
       const id = node.line;
       if (node.type === "DoWhile") {
         const first = block(node.body, {id: node.condition_line}, lane);
@@ -37,7 +28,6 @@ export function lowerControlFlow(body) {
         continue;
       }
       if (node.type === "While" || node.type === "ForEach") {
-        loopExits.set(id, next);
         const yes = block(node.body, {id}, lane);
         if (node.type === "ForEach") {
           decision(id, lane, `another ${node.item}?`, {kind: "nextItem", item: node.item}, yes, next);
@@ -64,7 +54,7 @@ export function lowerControlFlow(body) {
             decision(line, lane, `switch ${node.expression} · case ${clause.condition}`,
               {kind: "case", switchLine: id, selector: node.expression, value: clause.condition}, yes, no);
           } else {
-            condition(clause, lane, j === 0 ? "if" : "or if", yes, no);
+            condition(clause, lane, j === 0 ? "if" : "else if", yes, no);
           }
           arms.push({start: line, end: endOf(clause.body, clause.line)});
           no = {id: line};
@@ -76,9 +66,7 @@ export function lowerControlFlow(body) {
         const text = node.result ? "return " + node.result : "return";
         nodes.set(id, {id, type: "Return", text, lane, edges: []});
       } else if (node.type === "Action") {
-        const action = {id, type: "Action", text: node.text, lane, edges: [next]};
-        if (node.target) action.target = node.target;
-        nodes.set(id, action);
+        nodes.set(id, {id, type: "Action", text: node.text, lane, edges: [next]});
       } else {
         throw new TypeError(`Unknown statement type at line ${id}: ${node.type}`);
       }

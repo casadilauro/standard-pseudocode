@@ -1,8 +1,7 @@
 import { lowerControlFlow } from "./compiler.mjs?v=2";
-import { drawTree, pageHref, readTrail, routineLinks, targetHref } from "./procedure-tree.mjs";
-import { createFileExplorer } from "./file-tree.mjs";
-import { drawFlowchart, siblingHref } from "./flowchart.mjs";
-import { createSourceEditor, setSourceLanguage } from "./spe-editor.js";
+import { createFileExplorer, pageHref, relativePath, targetHref } from "./file-tree.mjs";
+import { drawFlowchart } from "./flowchart.mjs";
+import { createSourceEditor } from "./source-editor.js";
 
 const container = document.querySelector("#source");
 const initialSource = container.textContent;
@@ -11,15 +10,12 @@ const statusText = document.querySelector("#status");
 const flow = document.querySelector("#flow");
 const routineChoice = document.querySelector("#routine-choice");
 const routineSelect = routineChoice.querySelector("select");
-const tree = document.querySelector("#routine-tree");
 const files = document.querySelector("#file-tree");
 const selectFile = createFileExplorer(files);
 const pages = new Map();
-const expanded = new Set();
-let trail = readTrail(location.search);
+let path;
 let current;
 let generation = 0;
-const sourcePath = () => trail.at(-1);
 
 const pane = document.querySelector("#pane");
 function showPane(name) {
@@ -67,15 +63,14 @@ document.querySelector("#views").addEventListener("change", event => {
   }
 });
 
-async function loadGrammar(language, request) {
+async function loadGrammar() {
   const grammar = document.querySelector("#grammar");
   try {
-    const response = await fetch(language + ".ebnf");
+    const response = await fetch("irl.ebnf");
     if (!response.ok) throw new Error();
-    const text = await response.text();
-    if (request === generation) grammar.textContent = text;
+    grammar.textContent = await response.text();
   } catch {
-    if (request === generation) grammar.textContent = "Could not load the grammar. Reload the page to try again.";
+    grammar.textContent = "Could not load the grammar. Reload the page to try again.";
   }
 }
 
@@ -113,7 +108,7 @@ async function parseSource(path, value) {
 }
 
 async function readPage(path) {
-  const page = {source: "", links: new Map()};
+  const page = {source: ""};
   try {
     if (path) {
       const response = await fetch("/source?" + new URLSearchParams({file: path}));
@@ -127,7 +122,6 @@ async function readPage(path) {
       page.source = initialSource;
     }
     page.doc = await parseSource(path, page.source);
-    if (!path.endsWith(".irl")) page.links = routineLinks(page.doc.body, path);
   } catch (error) {
     page.error = error.message;
   }
@@ -139,12 +133,8 @@ function loadPage(path) {
   return pages.get(path);
 }
 
-function showTree() {
-  if (!tree.hidden) drawTree(tree, trail, expanded, loadPage);
-}
-
 function render(result) {
-  const routines = result.functions.filter(fn => fn.body);
+  const routines = result.functions;
   routineSelect.replaceChildren(...routines.map(fn => new Option(fn.kind + " " + fn.name, fn.name)));
   if (result.body.length) routineSelect.add(new Option("Top-level statements", ""), 0);
   routineChoice.hidden = routineSelect.length < 2;
@@ -159,7 +149,7 @@ function render(result) {
   const graph = lowerControlFlow(selected?.body ?? result.body);
   const targets = new Map();
   const calls = new Map();
-  for (const ref of result.routine_refs ?? []) {
+  for (const ref of result.routine_refs) {
     if (ref.caller !== (selected?.name ?? null)) continue;
     const target = (ref.module ? ref.module + ".irl" : "") + "#" + ref.name;
     targets.set(ref.line, target);
@@ -168,41 +158,39 @@ function render(result) {
   for (const node of graph.nodes) {
     if (targets.has(node.id)) node.target = targets.get(node.id);
   }
-  flow.replaceChildren(graph.nodes.length ? drawFlowchart(graph.nodes, sourcePath(),
-    target => targetHref(trail, target)) : "No procedure steps defined.");
+  flow.replaceChildren(graph.nodes.length ? drawFlowchart(graph.nodes, path) : "No procedure steps defined.");
   document.querySelector("#ast").textContent = JSON.stringify(result, null, 2);
   document.querySelector("#graph").textContent = JSON.stringify(graph, null, 2);
-  const givens = document.createDocumentFragment();
+  const contextItems = document.createDocumentFragment();
   if (calls.size) {
     const list = document.createElement("ul");
     for (const [target, name] of calls) {
       const link = document.createElement("a");
-      link.href = targetHref(trail, target);
+      link.href = targetHref(path, target);
       link.textContent = name;
       link.className = "routine-link";
       const item = document.createElement("li");
       item.append(link);
       list.append(item);
     }
-    givens.append(disclosure("Referenced routines", list));
+    contextItems.append(disclosure("Referenced routines", list));
   }
-  for (const note of result.todos ?? []) {
+  for (const note of result.todos) {
     if (note.routine && note.routine !== selected?.name) continue;
     const item = document.createElement("li");
     item.className = "todo";
     item.textContent = `Line ${note.line} · ${note.text}`;
-    givens.append(item);
+    contextItems.append(item);
   }
   for (const {name} of result.imports) {
     const item = document.createElement("li");
     const link = document.createElement("a");
-    const irl = sourcePath().endsWith(".irl");
-    link.textContent = name + (irl ? ".irl" : ".spe");
-    link.href = siblingHref(sourcePath(), link.textContent);
+    link.textContent = name + ".irl";
+    link.href = targetHref(path, link.textContent);
     link.target = "_blank";
     link.rel = "noopener";
-    item.append(irl ? "Imported module " : "Imported types from ", link);
-    givens.append(item);
+    item.append("Imported module ", link);
+    contextItems.append(item);
   }
   for (const fn of result.functions) {
     const signature = document.createDocumentFragment();
@@ -212,28 +200,15 @@ function render(result) {
       heading.textContent = label;
       signature.append(heading, fieldList(fields));
     }
-    givens.append(disclosure(fn.name + "(…)", signature));
+    contextItems.append(disclosure(fn.name + "(…)", signature));
   }
-  if (result.type_root) givens.append(disclosure("type", "is: null\narguments: object"));
   for (const record of result.records) {
-    givens.append(disclosure(record.name, fieldList(record.fields)));
-  }
-  const context = [...result.given, ...result.descriptions].sort((a, b) => a.line - b.line);
-  for (const entry of context) {
-    if (entry.type === "Description" && entry.text.includes("\n")) {
-      const prose = document.createElement("p");
-      prose.textContent = entry.text;
-      givens.append(disclosure(entry.name, prose));
-      continue;
-    }
-    const item = document.createElement("li");
-    item.textContent = entry.type === "Description" ? `${entry.name} — ${entry.text}` : entry.text;
-    givens.append(item);
+    contextItems.append(disclosure(record.name, fieldList(record.fields)));
   }
   document.querySelector("#context h3").textContent =
     result.records.length && !graph.nodes.length && !selected ? "Definitions" : "Procedure context";
-  document.querySelector("#context").hidden = !givens.childElementCount;
-  document.querySelector("#givens").replaceChildren(givens);
+  document.querySelector("#context").hidden = !contextItems.childElementCount;
+  document.querySelector("#context-items").replaceChildren(contextItems);
   flow.hidden = false;
   statusText.className = "valid";
   const count = graph.nodes.filter(node => node.type === "Action").length;
@@ -250,7 +225,7 @@ function revealRoutine() {
 
 routineSelect.addEventListener("change", () => {
   current.routine = routineSelect.value;
-  history.replaceState(null, "", pageHref(trail, current.routine));
+  history.replaceState(null, "", pageHref(path, current.routine));
   render(current.doc);
   revealRoutine();
   showStatus(current);
@@ -262,7 +237,7 @@ function showStatus(page) {
     statusText.textContent = page.error + (page.doc ? " Showing the last valid preview." : "");
   } else if (page.missing) {
     statusText.className = "";
-    statusText.textContent = "This routine has no definition yet. You can draft it here.";
+    statusText.textContent = "This file does not exist yet. You can draft it here.";
   }
 }
 
@@ -272,10 +247,8 @@ async function update(page, version, path) {
     if (version !== page.revision) return;
     page.doc = doc;
     page.parsedRevision = version;
-    if (!path.endsWith(".irl")) page.links = routineLinks(doc.body, path);
     page.error = "";
     if (current === page) render(doc);
-    showTree();
   } catch (error) {
     if (version !== page.revision) return;
     page.error = error.message;
@@ -291,36 +264,19 @@ source.onDidChangeModelContent(event => {
   page.revision = (page.revision ?? 0) + 1;
   clearTimeout(page.timer);
   const version = page.revision;
-  const path = sourcePath();
-  page.timer = setTimeout(() => update(page, version, path), 150);
+  page.timer = setTimeout(update, 150, page, version, path);
 });
 
 async function openSource() {
   const request = ++generation;
-  trail = readTrail(location.search);
-  const path = sourcePath();
+  const query = new URLSearchParams(location.search);
+  path = relativePath("", query.get("file") ?? "");
   current = null;
   routineChoice.hidden = true;
-  const language = path.endsWith(".irl") ? "irl" : "spe";
-  tree.hidden = language === "irl";
-  files.hidden = language !== "irl";
-  const sidebarTitle = language === "irl" ? "Files" : "Procedures";
-  document.querySelector("#procedure-heading").textContent = sidebarTitle;
-  pane.querySelector('option[value="procedures"]').textContent = sidebarTitle;
-  if (language === "irl") {
-    selectFile(path);
-  } else {
-    for (let depth = 1; depth <= trail.length; depth++) expanded.add(pageHref(trail.slice(0, depth)));
-  }
-  setSourceLanguage(source, language);
-  document.querySelector(".language").textContent = language === "irl" ? "Intermediate Representation Language" : "Structured Procedural English";
-  document.querySelector("#irl-hint").hidden = language !== "irl";
-  document.querySelector("#spe-hint").hidden = language !== "spe";
-  document.querySelector("#grammar").textContent = "Loading grammar…";
-  loadGrammar(language, request);
+  selectFile(path);
   source.updateOptions({readOnly: true});
   source.setValue("");
-  document.querySelector(".extension").textContent = path || ".spe";
+  document.querySelector(".extension").textContent = path || ".irl";
   document.querySelector("#context").hidden = true;
   flow.hidden = true;
   flow.replaceChildren();
@@ -330,21 +286,20 @@ async function openSource() {
   const page = await loadPage(path);
   if (request !== generation) return;
   current = page;
-  const requestedRoutine = new URLSearchParams(location.search).get("routine");
-  if (language === "irl") current.routine = requestedRoutine ?? undefined;
+  const requestedRoutine = query.get("routine");
+  current.routine = requestedRoutine ?? undefined;
   source.setValue(page.source);
   source.updateOptions({readOnly: false});
   if (page.doc) render(page.doc);
   if (requestedRoutine) revealRoutine();
   showStatus(page);
-  showTree();
 }
 
 document.addEventListener("click", event => {
-  const link = event.target.closest("#routine-tree a, #file-tree a, #flow a.routine-link, #givens a.routine-link");
+  const link = event.target.closest("#file-tree a, #flow a.routine-link, #context-items a.routine-link");
   if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  if (tree.contains(link) || files.contains(link)) showPane("editor");
+  if (files.contains(link)) showPane("editor");
   history.pushState(null, "", link.getAttribute("href"));
   openSource();
 });
@@ -365,19 +320,11 @@ function highlightAction(event) {
   });
   source.revealLineInCenterIfOutsideViewport(line);
   statusText.textContent = `Selected action on line ${line}.`;
-  if (sourcePath().endsWith(".irl")) return;
-  if (sourcePath() && current.revision === undefined) {
-    const command = document.createElement("code");
-    const filename = sourcePath().replaceAll("'", "'\\''");
-    command.textContent = `python3 -m spe_routines -- '${filename}' ${line}`;
-    statusText.append(" Define this action in the saved file with ", command);
-  } else {
-    statusText.append(" Save this draft to a .spe file to define the routine on disk.");
-  }
 }
 flow.addEventListener("click", highlightAction);
 flow.addEventListener("keydown", highlightAction);
 openSource();
+loadGrammar();
 // Studio can also serve a project directory without the bundled example.
 const examples = document.querySelector(".examples");
 const overview = new URL(examples.querySelector("a").href);

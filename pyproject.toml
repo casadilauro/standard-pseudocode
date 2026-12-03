@@ -1,7 +1,7 @@
 [project]
 name = "standard-pseudocode"
 version = "0.1.0"
-description = "A parser and local web editor for Structured Procedural English"
+description = "A parser and local web editor for Intermediate Representation Language"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []

@@ -75,29 +75,25 @@ ul { padding-left: 19px; font-size: 14px; }
 #flow a { color: inherit; }
 #flow .routine-link text { fill: #265e78; text-decoration: underline; }
 #flow .routine-link:focus-visible rect { stroke: #265e78; stroke-width: 3; }
-#givens { list-style: none; padding: 0; }
-#givens .todo { color: #ad2535; font-weight: 600; }
-#givens li { overflow-wrap: anywhere; white-space: pre-wrap; padding-block: 4px; }
-#givens li + li { border-top: 1px solid var(--line); }
-#givens summary { font-weight: 600; }
-#givens details[open] > summary { margin-bottom: 6px; }
-#givens h4 { margin: 8px 0 2px; font-size: 13px; }
-#givens dl {
+#context-items { list-style: none; padding: 0; }
+#context-items .todo { color: #ad2535; font-weight: 600; }
+#context-items li { overflow-wrap: anywhere; white-space: pre-wrap; padding-block: 4px; }
+#context-items li + li { border-top: 1px solid var(--line); }
+#context-items summary { font-weight: 600; }
+#context-items details[open] > summary { margin-bottom: 6px; }
+#context-items h4 { margin: 8px 0 2px; font-size: 13px; }
+#context-items dl {
   margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   gap: 2px 12px; font: 12px/1.6 var(--mono);
 }
-#givens dd { margin: 0; color: #526357; }
+#context-items dd { margin: 0; color: #526357; }
 .procedures { padding: 18px 10px; min-width: 0; border-right: 1px solid var(--line); background: #f2f4ee; }
 .procedures h2 { margin: 0 8px 14px; }
 .procedures ul { padding: 0; list-style: none; }
 .procedures ul ul { margin-left: 12px; border-left: 1px solid var(--line); }
-.procedures li > div { display: flex; align-items: center; border-radius: 5px; }
-.procedures li > div:has([aria-current]) { background: #dee6db; }
 .procedures a { flex: 1; min-width: 0; padding: 5px 4px; color: inherit; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .procedures a::before { content: "▤"; margin-right: 7px; color: #647869; }
-.procedures button { flex: none; width: 24px; padding: 4px 0; color: inherit; background: transparent; border: 0; cursor: pointer; }
-.procedures button[hidden] + a { margin-left: 24px; }
-.procedures a:hover, .procedures button:hover { background: #e5eae2; }
+.procedures a:hover { background: #e5eae2; }
 #file-tree summary, #file-tree a { padding: 4px 8px; border-radius: 5px; }
 #file-tree summary { cursor: pointer; font-weight: 600; }
 #file-tree summary:hover, #file-tree summary:focus-visible { background: #e5eae2; }

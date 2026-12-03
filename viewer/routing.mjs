@@ -55,7 +55,7 @@ function crossings(parts, obstacles, wires, record = false) {
         if (s.at !== other.at || s.low > other.high || other.low > s.high) continue;
         if (shared && (s.low === other.high || other.low === s.high)) continue;
         const sameDirection = Math.sign(s.to - s.from) === Math.sign(other.to - other.from);
-        if (shared && (sameDirection || s.route.trunk || other.route.trunk)) continue;
+        if (shared && sameDirection) continue;
         return Infinity;
       }
       const h = s.vertical ? other : s, v = s.vertical ? s : other;
@@ -124,7 +124,7 @@ function vacant(value, radius, coordinates) {
 export function separateRoutes(routes, boxes) {
   const obstacles = new RowIndex(), wires = new RowIndex();
   for (const box of boxes.values()) obstacles.add(box, box.y, box.bottom);
-  const byEdge = new Map(routes.filter(r => r.edge).map(r => [r.edge, r]));
+  const byEdge = new Map(routes.map(r => [r.edge, r]));
   const planned = new Map();
   function plan(route) {
     if (planned.has(route)) return;
@@ -132,8 +132,8 @@ export function separateRoutes(routes, boxes) {
     if (host) plan(host);
     let parts = segments(route.points, route);
     let best = host?.rerouted ? Infinity : crossings(parts, obstacles, wires);
-    if (best && !route.trunk) {
-      const a = route.source ?? route.target, b = route.target;
+    if (best) {
+      const a = route.source, b = route.target;
       const xs = new Set(), ys = new Set();
       const low = Math.min(a.row.top, b.arriveY - 14), high = Math.max(a.departY + 24, b.bottom);
       for (const s of wires.between(low, high)) {
@@ -142,64 +142,48 @@ export function separateRoutes(routes, boxes) {
         (s.vertical ? xs : ys).add(s.at);
       }
       const ty = vacant(b.arriveY, 4, ys);
-      if (route.outlet) {
-        const [[x, y]] = route.points;
-        const endX = vacant(b.x, b.width / 4, xs);
-        route.points = [[x, y], [x, ty], [endX, ty], [endX, face(b, endX, false)]];
-        parts = segments(route.points, route);
-      } else {
-        const sy = vacant(a.departY + (route.edge.label === "No" ? 16 : 0), 4, ys);
-        const limits = {left: Math.min(route.owner.left, b.left), right: Math.max(route.owner.right, b.right)};
-        for (const box of obstacles.between(Math.min(sy, ty), Math.max(sy, ty))) {
-          if (box.bottom < Math.min(sy, ty) || box.y > Math.max(sy, ty)) continue;
-          limits.left = Math.min(limits.left, box.left);
-          limits.right = Math.max(limits.right, box.right);
-        }
-        function consider(points) {
-          const candidate = segments(points, route);
-          const cost = crossings(candidate, obstacles, wires);
-          if (cost >= best) return;
-          best = cost;
-          parts = candidate;
-          route.points = points;
-          route.rerouted = true;
-          route.labelX = points[0][0] - 13;
-          route.labelY = points[0][1] + 15;
-        }
-        // Keep normal incoming arrows at the top. Offset ports also leave room for a self-loop.
-        const sides = route.edge.leave || route.exit ? ["left", "right"] : ["right", "left"];
-        for (const sign of [-1, 1]) {
-          const x = vacant(a.x + sign * a.width / 4, a.width / 10, xs);
-          const start = [[x, face(a, x, true)], [x, sy]];
-          if (route.exit) {
-            const rail = route.exit.rail;
-            consider([...start, [rail, sy], [rail, Math.max(route.exit.minY, Math.min(sy, route.exit.maxY))]]);
-            if (!best) break;
-            continue;
-          }
-          if (!best) break;
-          for (const center of [b.x, b.x - b.width / 4, b.x + b.width / 4]) {
-            const endX = vacant(center, b.width / 10, xs);
-            const finish = [[endX, ty], [endX, face(b, endX, false)]];
-            for (const side of sides) {
-              const direction = side === "right" ? 1 : -1;
-              let rail = limits[side] + direction * 32;
-              // Distinct vertical tracks for unrelated destinations, including neighboring blocks.
-              while (xs.has(rail)) rail += direction * 16;
-              consider([...start, [rail, sy], [rail, ty], ...finish]);
-              if (!best) break;
-            }
+      const sy = vacant(a.departY + (route.edge.label === "No" ? 16 : 0), 4, ys);
+      const limits = {left: Math.min(route.owner.left, b.left), right: Math.max(route.owner.right, b.right)};
+      for (const box of obstacles.between(Math.min(sy, ty), Math.max(sy, ty))) {
+        if (box.bottom < Math.min(sy, ty) || box.y > Math.max(sy, ty)) continue;
+        limits.left = Math.min(limits.left, box.left);
+        limits.right = Math.max(limits.right, box.right);
+      }
+      function consider(points) {
+        const candidate = segments(points, route);
+        const cost = crossings(candidate, obstacles, wires);
+        if (cost >= best) return;
+        best = cost;
+        parts = candidate;
+        route.points = points;
+        route.rerouted = true;
+        route.labelX = points[0][0] - 13;
+        route.labelY = points[0][1] + 15;
+      }
+      // Keep normal incoming arrows at the top. Offset ports also leave room for a self-loop.
+      for (const sign of [-1, 1]) {
+        const x = vacant(a.x + sign * a.width / 4, a.width / 10, xs);
+        const start = [[x, face(a, x, true)], [x, sy]];
+        for (const center of [b.x, b.x - b.width / 4, b.x + b.width / 4]) {
+          const endX = vacant(center, b.width / 10, xs);
+          const finish = [[endX, ty], [endX, face(b, endX, false)]];
+          for (const side of ["right", "left"]) {
+            const direction = side === "right" ? 1 : -1;
+            let rail = limits[side] + direction * 32;
+            // Distinct vertical tracks for unrelated destinations, including neighboring blocks.
+            while (xs.has(rail)) rail += direction * 16;
+            consider([...start, [rail, sy], [rail, ty], ...finish]);
             if (!best) break;
           }
           if (!best) break;
         }
+        if (!best) break;
       }
     }
     crossings(parts, obstacles, wires, true);
     for (const s of parts) wires.add(s, s.top, s.bottom);
     planned.set(route, parts);
   }
-  for (const route of routes) if (route.trunk) plan(route);
   for (const route of routes) plan(route);
   for (const [route, parts] of planned) splitAtCrossings(route, parts);
 }
