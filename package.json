@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "esbuild node_modules/monaco-editor/esm/vs/editor/editor.api.js node_modules/monaco-editor/esm/vs/editor/editor.worker.js --bundle --format=esm --minify --outdir=viewer/vendor/monaco",
+    "prepare": "npm run build"
+  },
+  "dependencies": {
+    "monaco-editor": "0.58.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

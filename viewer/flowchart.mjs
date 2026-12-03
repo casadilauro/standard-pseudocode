@@ -395,7 +395,7 @@ export function siblingHref(sourcePath, target) {
   return "?" + new URLSearchParams({file: directory + target});
 }
 
-export function drawFlowchart(graph, sourcePath = "") {
+export function drawFlowchart(graph, sourcePath = "", hrefFor = target => siblingHref(sourcePath, target)) {
   const chart = svg("svg", {role: "group", "aria-label": "Procedure flowchart"});
   const marker = svg("marker", {id: "arrow", viewBox: "0 0 8 8", refX: 8, refY: 4,
     markerWidth: 8, markerHeight: 8, orient: "auto", markerUnits: "userSpaceOnUse"});
@@ -412,9 +412,15 @@ export function drawFlowchart(graph, sourcePath = "") {
     const {x, width, height, lines} = box;
     const attributes = {id: "step-" + node.id, "aria-label": node.text};
     const group = node.target
-      ? svg("a", {...attributes, href: siblingHref(sourcePath, node.target),
-          target: "_blank", rel: "noopener", "aria-label": `${node.text} (opens ${node.target} in a new tab)`})
+      ? svg("a", {...attributes, href: hrefFor(node.target), class: "routine-link",
+          "aria-label": `${node.text} (open ${node.target})`})
       : svg("g", {...attributes, tabindex: -1, role: "group"});
+    if (node.type === "Action" && !node.target) {
+      group.setAttribute("data-action-line", node.id);
+      group.setAttribute("tabindex", "0");
+      group.setAttribute("role", "button");
+      group.setAttribute("aria-label", `Select line ${node.id} · ${node.text}`);
+    }
     const title = node.target ?? node.text;
     group.append(svg("title", {}, node.id ? `Line ${node.id} · ${title}` : "Implicit return"));
     if (node.type === "Decision") {
@@ -444,6 +450,6 @@ export function drawFlowchart(graph, sourcePath = "") {
   }
   const width = right - left;
   chart.setAttribute("viewBox", `${left} 0 ${width} ${chartHeight}`);
-  chart.style.width = `clamp(${Math.ceil(width * .85)}px, 100%, ${width}px)`;
+  chart.style.width = `calc(clamp(${Math.ceil(width * .85)}px, 100%, ${width}px) * var(--preview-scale, 1))`;
   return chart;
 }

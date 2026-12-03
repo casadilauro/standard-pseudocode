@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- Serve the repo with python3 -m http.server and open /tests/studio-viewport.html. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio viewport check</title>
+<link rel="stylesheet" href="../viewer/style.css">
+<header id="result">Checking diagram scrolling and zoom…</header>
+<main data-pane="preview">
+  <nav class="procedures"></nav>
+  <section class="editor"></section>
+  <section class="preview"><div class="canvas" id="diagram"><div id="flow"></div></div></section>
+</main>
+<script type="module">
+  import {buildGraph, drawFlowchart} from "../viewer/flowchart.mjs";
+
+  const steps = Array.from({length: 40}, (_, i) => ({type: "Action", line: i + 1, text: "Inspect sample"}));
+  const chart = drawFlowchart(buildGraph(steps));
+  document.querySelector("#flow").append(chart);
+  const diagram = document.querySelector("#diagram");
+  const width = chart.getBoundingClientRect().width;
+  diagram.style.setProperty("--preview-scale", 2);
+  diagram.scrollTop = 100;
+  if (Math.abs(chart.getBoundingClientRect().width - width * 2) > 1 ||
+      diagram.scrollTop !== 100 || document.scrollingElement.scrollHeight > innerHeight ||
+      document.scrollingElement.scrollWidth > innerWidth) {
+    throw new Error("The diagram should double in size and scroll inside a single viewport.");
+  }
+  document.querySelector("#result").textContent = "Passed";
+</script>

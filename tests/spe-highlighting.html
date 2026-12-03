@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- After npm ci, serve the repo with python3 -m http.server and open /tests/spe-highlighting.html. -->
+<meta charset="utf-8">
+<title>SPE highlighting check</title>
+<p id="result">Checking tokens…</p>
+<script type="module">
+  import "../viewer/spe-editor.js";
+  import {editor} from "../viewer/vendor/monaco/editor.api.js";
+
+  const lines = [
+    ["given a return value", ["keyword"]],
+    ["a prompt is,", ["keyword", "type", "keyword"]],
+    ["    return literal text", []],
+    ["", []],
+    ["    if this is prose,", []],
+    ["for each sample,", ["keyword"]],
+    ["    [inspect it](inspect.spe)", ["delimiter", "link", "delimiter", "path", "delimiter"]],
+    ["record the return value", []],
+    ["---", ["delimiter"]],
+    ["    score: number", ["field", "delimiter", "type"]],
+    ["---", ["delimiter"]],
+    ["return score", ["keyword"]],
+  ];
+  const tokens = editor.tokenize(lines.map(([text]) => text).join("\n"), "spe");
+  for (const [i, [text, expected]] of lines.entries()) {
+    const actual = tokens[i].map(token => token.type.split(".")[0]).filter(Boolean);
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      throw new Error(`Line "${text}" produced ${actual}, expected ${expected}`);
+    }
+  }
+  document.querySelector("#result").textContent = "Passed";
+</script>

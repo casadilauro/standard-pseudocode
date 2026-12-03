@@ -1,12 +1,60 @@
 import { lowerControlFlow } from "./compiler.mjs?v=2";
+import { drawTree, follow, pageHref, readTrail, relativePath, routineLinks } from "./procedure-tree.mjs";
 import { drawFlowchart, siblingHref } from "./flowchart.mjs";
+import { createSourceEditor } from "./spe-editor.js";
 
-const source = document.querySelector("#source");
+const container = document.querySelector("#source");
+const initialSource = container.textContent;
+const source = createSourceEditor(container);
 const statusText = document.querySelector("#status");
 const flow = document.querySelector("#flow");
-const sourcePath = new URLSearchParams(location.search).get("file") ?? "";
-let revision = 0;
-let timer;
+const tree = document.querySelector("#routine-tree");
+const pages = new Map();
+const expanded = new Set();
+let trail = readTrail(location.search);
+let current;
+let generation = 0;
+const sourcePath = () => trail.at(-1);
+
+const pane = document.querySelector("#pane");
+function showPane(name) {
+  pane.value = name;
+  document.querySelector("main").dataset.pane = name;
+}
+pane.addEventListener("change", () => showPane(pane.value));
+
+const preview = document.querySelector(".preview");
+const diagram = document.querySelector("#diagram");
+const zoomIn = document.querySelector("#zoom-in");
+const zoomOut = document.querySelector("#zoom-out");
+let zoomPercent = 100;
+
+function setZoom(percent) {
+  zoomPercent = Math.min(200, Math.max(25, percent));
+  preview.style.setProperty("--preview-scale", zoomPercent / 100);
+  document.querySelector("#zoom-level").value = Math.round(zoomPercent) + "%";
+  zoomOut.disabled = zoomPercent === 25;
+  zoomIn.disabled = zoomPercent === 200;
+}
+
+zoomIn.addEventListener("click", () => setZoom(zoomPercent + 25));
+zoomOut.addEventListener("click", () => setZoom(zoomPercent - 25));
+diagram.addEventListener("wheel", event => {
+  if (!(event.ctrlKey || event.metaKey) || !event.deltaY) return;
+  event.preventDefault();
+  const chart = flow.querySelector("svg");
+  const before = chart?.getBoundingClientRect();
+  const unit = [1, 16, diagram.clientHeight][event.deltaMode];
+  setZoom(zoomPercent * Math.exp(-event.deltaY * unit / 300));
+  if (before?.width) {
+    const after = chart.getBoundingClientRect();
+    const ratio = after.width / before.width;
+    diagram.scrollBy(
+      after.left - before.left + (event.clientX - before.left) * (ratio - 1),
+      after.top - before.top + (event.clientY - before.top) * (ratio - 1),
+    );
+  }
+}, {passive: false});
 
 document.querySelector("#views").addEventListener("change", event => {
   for (const id of ["diagram", "ast", "graph", "grammar"]) {
@@ -47,103 +95,201 @@ function fieldList(fields) {
   return list;
 }
 
-async function update(version) {
+async function parseSource(path, value) {
+  const url = path ? "/parse?" + new URLSearchParams({file: path}) : "/parse";
+  const response = await fetch(url, {method: "POST", body: value});
+  if (!response.ok && response.status !== 422) {
+    throw new Error(response.status === 413 ? "Source exceeds 1 MiB." : "Parser unavailable.");
+  }
+  const doc = await response.json();
+  if (!response.ok) throw new Error(`Line ${doc.line}, column ${doc.column} · ${doc.message}`);
+  return doc;
+}
+
+async function readPage(path) {
+  const page = {source: "", links: new Map()};
   try {
-    const url = sourcePath ? "/parse?" + new URLSearchParams({file: sourcePath}) : "/parse";
-    const response = await fetch(url, {method: "POST", body: source.value});
-    if (!response.ok && response.status !== 422) {
-      throw new Error(response.status === 413 ? "Source exceeds 1 MiB." : "Parser unavailable.");
-    }
-    const result = await response.json();
-    if (version !== revision) return;
-    if (response.status === 422) {
-      throw new Error(`Line ${result.line}, column ${result.column} · ${result.message}`);
-    }
-    const graph = lowerControlFlow(result.body);
-    flow.replaceChildren(graph.nodes.length ? drawFlowchart(graph.nodes, sourcePath) : "No procedure steps defined.");
-    document.querySelector("#ast").textContent = JSON.stringify(result, null, 2);
-    document.querySelector("#graph").textContent = JSON.stringify(graph, null, 2);
-    const givens = document.createDocumentFragment();
-    for (const {name} of result.imports) {
-      const item = document.createElement("li");
-      const link = document.createElement("a");
-      link.textContent = name + ".spe";
-      link.href = siblingHref(sourcePath, link.textContent);
-      link.target = "_blank";
-      link.rel = "noopener";
-      item.append("Imported types from ", link);
-      givens.append(item);
-    }
-    for (const fn of result.functions) {
-      const signature = document.createDocumentFragment();
-      for (const [label, fields] of [["Parameters", fn.parameters], ["Returns", fn.returns]]) {
-        if (!fields.length) continue;
-        const heading = document.createElement("h4");
-        heading.textContent = label;
-        signature.append(heading, fieldList(fields));
+    if (path) {
+      const response = await fetch("/source?" + new URLSearchParams({file: path}));
+      if (response.status === 404) {
+        page.missing = true;
+        return page;
       }
-      givens.append(disclosure(fn.name + "(…)", signature));
+      if (!response.ok) throw new Error(response.status === 413 ? "Source exceeds 1 MiB." : "Could not open this SPE file.");
+      page.source = await response.text();
+    } else {
+      page.source = initialSource;
     }
-    if (result.type_root) givens.append(disclosure("type", "is: null\narguments: object"));
-    for (const record of result.records) {
-      givens.append(disclosure(record.name, fieldList(record.fields)));
-    }
-    const context = [...result.given, ...result.descriptions].sort((a, b) => a.line - b.line);
-    for (const entry of context) {
-      if (entry.type === "Description" && entry.text.includes("\n")) {
-        const prose = document.createElement("p");
-        prose.textContent = entry.text;
-        givens.append(disclosure(entry.name, prose));
-        continue;
-      }
-      const item = document.createElement("li");
-      item.textContent = entry.type === "Description" ? `${entry.name} — ${entry.text}` : entry.text;
-      givens.append(item);
-    }
-    document.querySelector("#context h3").textContent =
-      result.records.length && !result.body.length ? "Definitions" : "Procedure context";
-    document.querySelector("#context").hidden = !givens.childElementCount;
-    document.querySelector("#givens").replaceChildren(givens);
-    flow.hidden = false;
-    statusText.className = "valid";
-    const count = graph.nodes.filter(node => node.type === "Action").length;
-    statusText.textContent = graph.nodes.length ? `Valid procedure · ${count} action${count === 1 ? "" : "s"}` : "Valid definitions";
+    page.doc = await parseSource(path, page.source);
+    page.links = routineLinks(page.doc.body, path);
   } catch (error) {
-    if (version !== revision) return;
+    page.error = error.message;
+  }
+  return page;
+}
+
+function loadPage(path) {
+  if (!pages.has(path)) pages.set(path, readPage(path));
+  return pages.get(path);
+}
+
+function showTree() {
+  drawTree(tree, trail, expanded, loadPage);
+}
+
+function render(result) {
+  const graph = lowerControlFlow(result.body);
+  flow.replaceChildren(graph.nodes.length ? drawFlowchart(graph.nodes, sourcePath(),
+    target => pageHref(follow(trail, relativePath(sourcePath(), target)))) : "No procedure steps defined.");
+  document.querySelector("#ast").textContent = JSON.stringify(result, null, 2);
+  document.querySelector("#graph").textContent = JSON.stringify(graph, null, 2);
+  const givens = document.createDocumentFragment();
+  for (const {name} of result.imports) {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.textContent = name + ".spe";
+    link.href = siblingHref(sourcePath(), link.textContent);
+    link.target = "_blank";
+    link.rel = "noopener";
+    item.append("Imported types from ", link);
+    givens.append(item);
+  }
+  for (const fn of result.functions) {
+    const signature = document.createDocumentFragment();
+    for (const [label, fields] of [["Parameters", fn.parameters], ["Returns", fn.returns]]) {
+      if (!fields.length) continue;
+      const heading = document.createElement("h4");
+      heading.textContent = label;
+      signature.append(heading, fieldList(fields));
+    }
+    givens.append(disclosure(fn.name + "(…)", signature));
+  }
+  if (result.type_root) givens.append(disclosure("type", "is: null\narguments: object"));
+  for (const record of result.records) {
+    givens.append(disclosure(record.name, fieldList(record.fields)));
+  }
+  const context = [...result.given, ...result.descriptions].sort((a, b) => a.line - b.line);
+  for (const entry of context) {
+    if (entry.type === "Description" && entry.text.includes("\n")) {
+      const prose = document.createElement("p");
+      prose.textContent = entry.text;
+      givens.append(disclosure(entry.name, prose));
+      continue;
+    }
+    const item = document.createElement("li");
+    item.textContent = entry.type === "Description" ? `${entry.name} — ${entry.text}` : entry.text;
+    givens.append(item);
+  }
+  document.querySelector("#context h3").textContent =
+    result.records.length && !result.body.length ? "Definitions" : "Procedure context";
+  document.querySelector("#context").hidden = !givens.childElementCount;
+  document.querySelector("#givens").replaceChildren(givens);
+  flow.hidden = false;
+  statusText.className = "valid";
+  const count = graph.nodes.filter(node => node.type === "Action").length;
+  statusText.textContent = graph.nodes.length ? `Valid procedure · ${count} action${count === 1 ? "" : "s"}` : "Valid definitions";
+}
+
+function showStatus(page) {
+  if (page.error) {
     statusText.className = "error";
-    statusText.textContent = error.message + (flow.hidden ? "" : " Showing the last valid preview.");
+    statusText.textContent = page.error + (page.doc ? " Showing the last valid preview." : "");
+  } else if (page.missing) {
+    statusText.className = "";
+    statusText.textContent = "This routine has no definition yet. You can draft it here.";
   }
 }
 
-source.addEventListener("input", () => {
-  revision++;
-  clearTimeout(timer);
-  timer = setTimeout(() => update(revision), 150);
-});
-async function openSource() {
-  if (sourcePath) {
-    document.querySelector(".extension").textContent = sourcePath;
-    source.value = "";
-    try {
-      const response = await fetch("/source?" + new URLSearchParams({file: sourcePath}));
-      if (response.status === 404) {
-        if (!revision) statusText.textContent = "This file has no definition yet. You can draft it here.";
-        return;
-      }
-      if (!response.ok) throw new Error(response.status === 413 ? "Source exceeds 1 MiB." : "Could not open this SPE file.");
-      const contents = await response.text();
-      if (revision) return;
-      source.value = contents;
-    } catch (error) {
-      if (!revision) {
-        statusText.className = "error";
-        statusText.textContent = error.message;
-      }
-      return;
-    }
+async function update(page, version, path) {
+  try {
+    const doc = await parseSource(path, page.source);
+    if (version !== page.revision) return;
+    page.doc = doc;
+    page.parsedRevision = version;
+    page.links = routineLinks(doc.body, path);
+    page.error = "";
+    if (current === page) render(doc);
+    showTree();
+  } catch (error) {
+    if (version !== page.revision) return;
+    page.error = error.message;
+    if (current === page) showStatus(page);
   }
-  update(revision);
 }
+
+source.onDidChangeModelContent(event => {
+  if (event.isFlush) return; // Loading a page with setValue is not a user edit.
+  const page = current;
+  page.source = source.getValue();
+  page.missing = false;
+  page.revision = (page.revision ?? 0) + 1;
+  clearTimeout(page.timer);
+  const version = page.revision;
+  const path = sourcePath();
+  page.timer = setTimeout(() => update(page, version, path), 150);
+});
+
+async function openSource() {
+  const request = ++generation;
+  trail = readTrail(location.search);
+  for (let depth = 1; depth <= trail.length; depth++) expanded.add(pageHref(trail.slice(0, depth)));
+  const path = sourcePath();
+  current = null;
+  source.updateOptions({readOnly: true});
+  source.setValue("");
+  document.querySelector(".extension").textContent = path || ".spe";
+  document.querySelector("#context").hidden = true;
+  flow.hidden = true;
+  flow.replaceChildren();
+  for (const id of ["ast", "graph"]) document.getElementById(id).textContent = "Waiting for a valid procedure.";
+  statusText.className = "";
+  statusText.textContent = "Reading source…";
+  const page = await loadPage(path);
+  if (request !== generation) return;
+  current = page;
+  source.setValue(page.source);
+  source.updateOptions({readOnly: false});
+  if (page.doc) render(page.doc);
+  showStatus(page);
+  showTree();
+}
+
+document.addEventListener("click", event => {
+  const link = event.target.closest("#routine-tree a, #flow a.routine-link");
+  if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (tree.contains(link)) showPane("editor");
+  history.pushState(null, "", link.getAttribute("href"));
+  openSource();
+});
+window.addEventListener("popstate", openSource);
+
+function highlightAction(event) {
+  const step = event.target.closest("[data-action-line]");
+  if (!step || !current?.doc || current.error || current.parsedRevision !== current.revision) return;
+  if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+  event.preventDefault();
+  const line = Number(step.dataset.actionLine);
+  const model = source.getModel();
+  showPane("editor");
+  source.focus();
+  source.setSelection({
+    startLineNumber: line, startColumn: model.getLineFirstNonWhitespaceColumn(line),
+    endLineNumber: line, endColumn: model.getLineLastNonWhitespaceColumn(line),
+  });
+  source.revealLineInCenterIfOutsideViewport(line);
+  statusText.textContent = `Selected action on line ${line}.`;
+  if (sourcePath() && current.revision === undefined) {
+    const command = document.createElement("code");
+    const filename = sourcePath().replaceAll("'", "'\\''");
+    command.textContent = `python3 -m spe_routines -- '${filename}' ${line}`;
+    statusText.append(" Define this action in the saved file with ", command);
+  } else {
+    statusText.append(" Save this draft to a .spe file to define the routine on disk.");
+  }
+}
+flow.addEventListener("click", highlightAction);
+flow.addEventListener("keydown", highlightAction);
 openSource();
 loadGrammar();
 // Studio can also serve a project directory without the bundled example.

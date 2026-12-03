@@ -16,13 +16,20 @@ while comparisons remain,
 record the findings
 ```
 
-Run `python3 main.py` from this directory and open
-[SPE Studio](http://127.0.0.1:8000). Requires Python 3.10 or newer and a browser.
+Run `npm ci` from this directory to install and build the local Monaco source
+editor. Then run `python3 main.py` and open
+[SPE Studio](http://127.0.0.1:8000). Studio requires Node.js and npm for setup,
+Python 3.10 or newer to serve it, and a browser.
 Edit the source on the left. Select **Diagram** for the process, **AST** for the
 parser's JSON tree with node types and source lines, **Graph** for the lowered
 nodes and their destinations, or **Grammar** for the current EBNF. The preview
 shows the last successful parse. Edits live in the current
 page and are lost on reload.
+
+Scroll inside the procedure tree, source editor, or preview. Use **−** and **+**
+to zoom the preview from 25% to 200%. Over the diagram, you can also pinch on a
+trackpad or hold Ctrl or Command while scrolling. On narrow screens, use the
+pane selector in the header to switch between Procedures, Source, and Preview.
 
 Start a procedure with plain steps. When a step deserves its own file, wrap it
 in a Markdown link. The target can be written later.
@@ -96,11 +103,35 @@ The same menu opens the workshop evaluation and shared type library. Select a li
 step to see its procedure, or expand a signature, record or multiline prompt to
 read it alongside the diagram. [Open the example in Studio](http://127.0.0.1:8000/?file=examples/ai-scientist-v2.spe) · [Reading guide](examples/README.md)
 
-In your own flows, a link to a file you have yet
-to write opens a blank draft. To open your own
-flow, start Studio from your procedure directory and use `/?file=path/to/flow.spe`.
-Subroutine paths resolve relative to their containing file. Save your work in
-the corresponding `.spe` files with your text editor.
+## Grow a procedure tree
+
+Start with a saved file such as `study.spe` containing two steps:
+
+```text
+prepare the experiment
+record the findings
+```
+
+List its undefined actions with their source line numbers, then define the first
+one. The command prints the path of the new procedure.
+
+```sh
+python3 -m spe_routines study.spe
+python3 -m spe_routines study.spe 1 --body "check the instruments"
+python3 -m spe_routines study/1-prepare-the-experiment.spe 1 --body "read the calibration date"
+```
+
+Each command converts just the selected action into a relative link. The
+parent keeps its other steps. Omit `--body` to seed the child with the
+selected action text. If the action already links to a missing file, the
+command creates it at that location. Existing child files are protected.
+
+Start Studio and open `/?file=study.spe`. In **Procedures**, click a name to
+read its source and diagram, or use its disclosure arrow to show or hide its
+children. Click a plain action in the diagram to highlight its source line.
+Linked actions open their child in the same tree. Browser edits stay in this
+tab while you navigate. The command works on saved files, so save any drafts
+in your text editor before reloading Studio to see changes on disk.
 
 Use `or if <condition>,` to test another condition if the earlier ones failed.
 Only the first matching branch runs. An optional final `otherwise,` handles the
@@ -185,5 +216,5 @@ python3 -m spe_schema examples/types.spe ExperimentTree
 ```
 
 Run parser checks with `python3 -m unittest discover -s tests` and flowchart
-checks with `node --test tests/flowchart.test.mjs`. Future work is tracked in the
+checks with `node --test tests/*.test.mjs`. Future work is tracked in the
 [implementation roadmap](ROADMAP.md).

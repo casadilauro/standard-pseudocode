@@ -5,12 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f5ef">
   <title>SPE Studio</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="vendor/monaco/editor.api.css">
+  <link rel="stylesheet" href="style.css?v=6">
   <script src="editor.js" type="module"></script>
 </head>
 <body>
   <header><div class="brand"><span class="mark" aria-hidden="true">↳</span><h1>SPE Studio</h1></div>
     <span class="language">Structured Procedural English</span>
+    <select id="pane" aria-label="Workspace pane">
+      <option value="procedures">Procedures</option>
+      <option value="editor" selected>Source</option>
+      <option value="preview">Preview</option>
+    </select>
     <details class="examples" hidden>
       <summary>AI Scientist v2 example</summary>
       <nav aria-label="AI Scientist v2 procedures">
@@ -27,10 +33,14 @@
       </nav>
     </details>
   </header>
-  <main>
+  <main data-pane="editor">
+    <nav class="procedures" aria-labelledby="procedure-heading">
+      <h2 id="procedure-heading">Procedures</h2>
+      <ul id="routine-tree"></ul>
+    </nav>
     <section class="editor">
-      <div class="heading"><h2><label for="source">Procedure source</label></h2><span class="extension">.spe</span></div>
-      <textarea id="source" spellcheck="false" aria-describedby="hint">given a research question
+      <div class="heading"><h2>Procedure source</h2><span class="extension">.spe</span></div>
+      <div id="source" aria-describedby="hint">given a research question
 given a baseline
 
 a baseline is,
@@ -43,7 +53,7 @@ while comparisons remain,
         leave
     otherwise,
         compare the result with the baseline
-record the findings</textarea>
+record the findings</div>
       <p id="hint">Describe things in prose. Add known types and function signatures in <code>---</code> frontmatter above the steps. Edits stay in this tab.</p>
       <p id="status" role="status">Reading source…</p>
     </section>
@@ -56,6 +66,11 @@ record the findings</textarea>
           <label><input type="radio" name="view" value="graph">Graph</label>
           <label><input type="radio" name="view" value="grammar">Grammar</label>
         </fieldset>
+        <div class="zoom" role="group" aria-label="Preview zoom">
+          <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+          <output id="zoom-level" aria-label="Preview zoom level">100%</output>
+          <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+        </div>
       </div>
       <div class="canvas" id="diagram">
         <div id="context" hidden><h3>Procedure context</h3><ul id="givens"></ul></div>
