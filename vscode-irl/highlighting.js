@@ -1,78 +1,69 @@
-// A declaration's kind may appear after its id and arguments.
-function highlightDeclaration(lines, start, end, bindings, emit) {
-  const kindLine = lines.slice(start, end).find(line => /^is: +\S/.test(line));
-  const kind = kindLine?.slice(3).trim();
-  if (!["function", "type", "null", "None"].includes(kind)) return;
+const { lexDocument } = require("./lexer");
 
-  let section;
-  for (let line = start; line < end; line++) {
-    const text = lines[line];
-    if (!text.trim()) continue;
-    const id = /^id: +([A-Za-z_][A-Za-z0-9_]*)\s*$/.exec(text);
-    if (id) {
-      emit(line, text.indexOf(id[1], 3), id[1].length, kind === "function" ? "function" : "type", true);
-    }
+function highlightDocument(lines) {
+  const { code, notes } = lexDocument(lines);
+  const names = [];
+  const modules = new Set();
+  const types = new Set();
+  for (const [head, name] of code) {
+    if (head?.word === "import" && name?.identifier) modules.add(name.word);
+    if (head?.word === "struct" && name?.identifier) types.add(name.word);
+  }
 
-    const field = /^( +)([A-Za-z_][A-Za-z0-9_]*):/.exec(text);
-    if (!field) {
-      section = undefined;
-      continue;
+  const parameters = new Set();
+  let insideStruct = false;
+  for (const [line, tokens] of code.entries()) {
+    if (!tokens.length) continue;
+    const head = tokens[0].word;
+    if (/^\S/.test(lines[line])) {
+      parameters.clear();
+      insideStruct = head === "struct";
     }
-    const [, indent, name] = field;
-    if (kind === "function" && indent.length === 4) {
-      section = name;
-    } else if (kind === "type" && indent.length === 4) {
-      emit(line, 4, name.length, "property", true);
-    } else if (kind === "function" && indent.length === 8 && ["parameters", "returns"].includes(section)) {
-      const role = section === "parameters" ? "parameter" : "variable";
-      bindings.set(name, role);
-      emit(line, 8, name.length, role, true);
+    const signature = head === "function" || head === "procedure";
+    const endParams = signature ? tokens.findIndex(t => t.word === ")") : -1;
+    const assign = tokens.findIndex(t => t.word === "=");
+    // In a typed local declaration the name before '=' follows its annotation.
+    const typedLocal = assign > 1 && tokens[assign - 1].identifier && tokens[assign - 2].word !== ".";
+    let mockType = false;
+    for (const [i, token] of tokens.entries()) {
+      if (token.word === "mock") mockType = true;
+      if (token.word === ")") mockType = false;
+      if (!token.identifier) continue;
+      const { word, start } = token;
+      const previous = tokens[i - 1]?.word;
+      const next = tokens[i + 1]?.word;
+      let role;
+      let declaration = false;
+      if (i === 1 && (head === "import" || head === "struct" || signature)) {
+        role = head === "import" ? "namespace" : head === "struct" ? "type" : "function";
+        declaration = true;
+      } else if (signature && i < endParams && (next === "," || next === ")")) {
+        parameters.add(word);
+        role = "parameter";
+        declaration = true;
+      } else if (insideStruct && head !== "struct" && i === tokens.length - 1) {
+        role = "property";
+        declaration = true;
+      } else if (modules.has(word) && previous !== ".") {
+        role = "namespace";
+      } else if (signature || insideStruct || mockType || (typedLocal && i < assign - 1)) {
+        role = "type";
+      } else if (typedLocal && i === assign - 1) {
+        role = "variable";
+        declaration = true;
+      } else if (previous === ".") {
+        role = next === "(" ? (modules.has(tokens[i - 2]?.word) ? "function" : "method") : "property";
+      } else if (parameters.has(word)) {
+        role = "parameter";
+      } else if (types.has(word)) {
+        role = "type";
+      } else if (next === "(") {
+        role = "function";
+      }
+      if (role) names.push({ line, start, length: word.length, role, declaration });
     }
   }
+  return { names, notes };
 }
 
-function highlightNames(lines, emit) {
-  const bindings = new Map();
-  let line = 0;
-  while (line < lines.length) {
-    const text = lines[line].trimEnd();
-    if (text === "---") {
-      const start = ++line;
-      while (line < lines.length && lines[line].trimEnd() !== "---") line++;
-      highlightDeclaration(lines, start, line, bindings, emit);
-    } else if (text && !/^import(?:\s|$)/.test(text)) {
-      break;
-    }
-    line++;
-  }
-
-  if (!bindings.size) return;
-  for (; line < lines.length; line++) {
-    const text = lines[line];
-    if (/^an? \S(?:.*\S)? is,\s*$/.test(text)) {
-      while (line + 1 < lines.length && !lines[line + 1].trim()) line++;
-      if (lines[line + 1]?.startsWith("    ")) {
-        while (line + 1 < lines.length && (/^ {4}/.test(lines[line + 1]) || !lines[line + 1].trim())) line++;
-      } else {
-        line++;
-      }
-      continue;
-    }
-    if (/^\s*\[[^\]]*\]\(.*\)\s*$/.test(text)) continue;
-
-    // A dotted mention is an editor convention in prose. Its root must be a named input or output.
-    const chain = /(?<![\p{L}\p{N}_./\\:@-])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+(?![\p{L}\p{N}_/@\\-]|\.\w)/gu;
-    for (const match of text.matchAll(chain)) {
-      const names = match[0].split(".");
-      const role = bindings.get(names[0]);
-      if (!role || match[0].endsWith(".irl")) continue;
-      let column = match.index;
-      for (const [index, name] of names.entries()) {
-        emit(line, column, name.length, index === 0 ? role : "property", false);
-        column += name.length + 1;
-      }
-    }
-  }
-}
-
-module.exports = { highlightNames };
+module.exports = { highlightDocument };

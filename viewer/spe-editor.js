@@ -1,4 +1,5 @@
 import { editor, languages } from "./vendor/monaco/editor.api.js";
+import irl from "./vendor/monaco/irl-lexer.js";
 
 globalThis.MonacoEnvironment = {
   getWorker: () => new Worker(new URL("./vendor/monaco/editor.worker.js", import.meta.url), {type: "module"}),
@@ -35,22 +36,7 @@ languages.setMonarchTokensProvider("spe", {
 });
 
 languages.register({id: "irl", extensions: [".irl"]});
-languages.setMonarchTokensProvider("irl", {
-  tokenizer: {
-    root: [
-      [/^\s*\/\/.*/, "comment"],
-      [/ {2,}\/\/.*|\s\/\/(?=[ \t]+[A-Za-z_]).*/, "comment"],
-      [/!!.*/, "todo"],
-      [/\/\*/, "comment", "@comment"],
-      [/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/, "string"],
-      [/\b(?:import|struct|function|procedure|const|return|if|then|else|switch|case|default|for|in|while|do|and|or|not|is|true|false|null|mock)\b/, "keyword"],
-      [/\b(?:string|int|float|number|bool|array)\b/, "type"],
-      [/\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/, "number"],
-      [/[A-Za-z_]\w*/, ""],
-    ],
-    comment: [[/\*\//, "comment", "@pop"], [/[^*]+|\*/, "comment"]],
-  },
-});
+languages.setMonarchTokensProvider("irl", irl.monarch);
 
 export function setSourceLanguage(source, language) {
   editor.setModelLanguage(source.getModel(), language);

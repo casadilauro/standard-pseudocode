@@ -2,73 +2,14 @@
   "name": "IRL",
   "scopeName": "source.irl",
   "patterns": [
-    {
-      "match": "^(import)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)\\s*$",
-      "captures": {
-        "1": { "name": "keyword.control.import.irl" },
-        "2": { "name": "entity.name.namespace.irl" }
-      }
-    },
-    {
-      "begin": "^---\\s*$",
-      "end": "^---\\s*$",
-      "name": "meta.definition.irl",
-      "beginCaptures": { "0": { "name": "punctuation.definition.begin.irl" } },
-      "endCaptures": { "0": { "name": "punctuation.definition.end.irl" } },
-      "patterns": [
-        {
-          "match": "^(id)(:)[ ]+([A-Za-z_][A-Za-z0-9_]*)",
-          "captures": {
-            "1": { "name": "keyword.other.irl" },
-            "2": { "name": "punctuation.separator.key-value.irl" },
-            "3": { "name": "entity.name.irl" }
-          }
-        },
-        { "match": "^(?:is|arguments)(?=:)|^    (?:parameters|returns)(?=:[ \\t]*(?:\\{\\})?\\s*$)", "name": "keyword.other.irl" },
-        { "match": "^ +([A-Za-z_][A-Za-z0-9_]*)(?=:)", "captures": { "1": { "name": "variable.other.property.irl" } } },
-        {
-          "match": "([A-Za-z_][A-Za-z0-9_]*)(\\.)([A-Za-z_][A-Za-z0-9_]*)",
-          "captures": {
-            "1": { "name": "entity.name.namespace.irl" },
-            "2": { "name": "punctuation.accessor.irl" },
-            "3": { "name": "entity.name.type.irl" }
-          }
-        },
-        { "match": "\\b(?:string|number|integer|object|array|boolean|null|str|Number|dict|list|bool|None)\\b", "name": "support.type.primitive.irl" },
-        { "match": "\\b(?:function|type)\\b", "name": "storage.type.irl" },
-        { "match": "[A-Za-z_][A-Za-z0-9_]*", "name": "entity.name.type.irl" },
-        { "match": "\\|", "name": "keyword.operator.type.irl" },
-        { "match": "[\\[\\]{}:]", "name": "punctuation.separator.irl" }
-      ]
-    },
-    {
-      "begin": "^(an?) (\\S(?:.*\\S)?) (is)(?=,\\s*$)",
-      "beginCaptures": {
-        "1": { "name": "keyword.other.irl" },
-        "2": { "name": "entity.name.section.irl" },
-        "3": { "name": "keyword.other.irl" }
-      },
-      "end": "^",
-      "applyEndPatternLast": true,
-      "patterns": [
-        {
-          "comment": "After the header, consume one flush-left prose line or hand off to the indented prose rule.",
-          "begin": "\\G,\\s*$",
-          "end": "^\\S.*$|^(?= {4}.*\\S)"
-        },
-        { "begin": "^ {4}(?=.*\\S)", "while": "^(?= {4}|\\s*$)", "name": "meta.description.irl" }
-      ]
-    },
-    {
-      "match": "^\\s*\\[([^\\[\\]]+)\\]\\(((?!/|\\s)[^()\\\\:?#\\x00-\\x1f]+\\.irl)\\)\\s*$",
-      "captures": {
-        "1": { "name": "string.other.link.title.irl" },
-        "2": { "name": "markup.underline.link.irl" }
-      }
-    },
-    {
-      "match": "^\\s*(given|while|for each|if|or if|otherwise|leave|continue|return)(?=\\s|[,:]|$)",
-      "captures": { "1": { "name": "keyword.control.irl" } }
-    }
+    { "match": "^\\s*//.*", "name": "comment.line.double-slash.irl" },
+    { "match": " {2,}//.*|\\s//(?=[ \\t]+[A-Za-z_]).*", "name": "comment.line.double-slash.irl" },
+    { "match": "!!.*", "name": "markup.bold.todo.irl" },
+    { "begin": "/\\*", "end": "\\*/", "name": "comment.block.irl" },
+    { "match": "\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'", "name": "string.quoted.irl" },
+    { "match": "\\b(?:import|struct|function|procedure|const|return|if|then|else|switch|case|default|for|in|while|do|and|or|not|is|true|false|null|mock)\\b", "name": "keyword.control.irl" },
+    { "match": "\\b(?:string|int|float|number|bool|array)\\b", "name": "support.type.primitive.irl" },
+    { "match": "[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", "name": "constant.numeric.irl" },
+    { "match": "[A-Za-z_][A-Za-z0-9_]*", "name": "meta.identifier.irl" }
   ]
 }

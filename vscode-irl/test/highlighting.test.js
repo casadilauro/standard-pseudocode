@@ -1,83 +1,97 @@
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
+const { readFileSync, readdirSync } = require("node:fs");
 const path = require("node:path");
-const { test } = require("node:test");
+const test = require("node:test");
 const oniguruma = require("vscode-oniguruma");
 const { Registry, INITIAL } = require("vscode-textmate");
-const { highlightNames } = require("../highlighting");
+const { highlightDocument } = require("../highlighting");
+const grammar = require("../irl.tmLanguage.json");
 
-const read = file => readFileSync(path.join(__dirname, file), "utf8");
-const study = read("study.irl").split("\n");
-const types = read("types.irl").split("\n");
-
-function names(lines) {
-  const tokens = [];
-  highlightNames(lines, (line, start, length, role, declaration) => {
-    tokens.push([lines[line].slice(start, start + length), role, declaration]);
-  });
-  return tokens;
+const examples = path.join(__dirname, "../../examples");
+function readExample(file) { return readFileSync(path.join(examples, file), "utf8").split("\n"); }
+function nameTokens(lines) {
+  return highlightDocument(lines).names.map(({ line, start, length, role, declaration }) =>
+    [lines[line].slice(start, start + length), role, declaration]);
 }
 
-test("declaration roles follow the enclosing definition, in either key order", () => {
-  assert.deepEqual(names(types), [
-    ["Sample", "type", true], ["title", "property", true], ["parameters", "property", true]
-  ]);
-  assert.deepEqual(names(study).filter(token => token[2]), [
-    ["collect_sample", "function", true], ["sample", "parameter", true], ["batch", "variable", true]
-  ]);
+test("all shipped IRL examples highlight every struct, function, procedure and import declaration", () => {
+  const files = readdirSync(examples).filter(file => file.endsWith(".irl"));
+  assert.ok(files.includes("ai-scientist-v2.irl"));
+  for (const file of files) {
+    const lines = readExample(file);
+    const tokens = nameTokens(lines);
+    for (const line of lines) {
+      const match = /^(struct|function|procedure|import) (\w+)/.exec(line);
+      if (!match) continue;
+      const role = { struct: "type", function: "function", procedure: "function", import: "namespace" }[match[1]];
+      assert.ok(tokens.some(([word, type, decl]) => word === match[2] && type === role && decl), line);
+    }
+  }
 });
 
-test("only dotted mentions rooted at an input or output receive member highlighting", () => {
-  const lines = [...study,
-    "🔬 record sample.owner.name and batch.count.",
-    "visit https://sample.title, check /sample.title or sample.irl, then read unrelated.title",
-    "[sample.title](steps/sample.title.irl)"
+test("qualified types, scoped parameters, fields, calls and array indexing use native name roles", () => {
+  const lines = [
+    "import lab", "struct Batch:", "  array[lab.Sample] values",
+    "procedure main(Batch batch, index) -> lab.Sample:",
+    "  return lab.collect(batch.values[index].title)",
+    "function other():", "  return mock(lab.Sample) !! ignore lab.call()"
   ];
-  assert.deepEqual(names(lines).filter(token => !token[2]).map(token => token.slice(0, 2)), [
-    ["sample", "parameter"], ["title", "property"],
-    ["sample", "parameter"], ["title", "property"],
-    ["sample", "parameter"], ["owner", "property"], ["name", "property"],
-    ["batch", "variable"], ["count", "property"]
+  assert.deepEqual(nameTokens(lines), [
+    ["lab", "namespace", true], ["Batch", "type", true], ["lab", "namespace", false],
+    ["Sample", "type", false], ["values", "property", true], ["main", "function", true],
+    ["Batch", "type", false], ["batch", "parameter", true], ["index", "parameter", true],
+    ["lab", "namespace", false], ["Sample", "type", false], ["lab", "namespace", false],
+    ["collect", "function", false], ["batch", "parameter", false], ["values", "property", false],
+    ["index", "parameter", false], ["title", "property", false], ["other", "function", true],
+    ["lab", "namespace", false], ["Sample", "type", false]
+  ]);
+  assert.deepEqual(nameTokens(["function f(value):", "  if value == 0:", "    return value",
+    "function g():", "  return value"]).filter(([word]) => word === "value"), [
+    ["value", "parameter", true], ["value", "parameter", false], ["value", "parameter", false]
   ]);
 });
 
-test("the VS Code grammar distinguishes imports, type annotations, links and literal descriptions", async () => {
-  const wasm = readFileSync(require.resolve("vscode-oniguruma/release/onig.wasm"));
-  await oniguruma.loadWASM(wasm);
-  const manifest = JSON.parse(read("../package.json"));
-  assert.deepEqual(manifest.contributes.languages[0].extensions, [".irl"]);
-  const [contribution] = manifest.contributes.grammars;
-  const registry = new Registry({
-    onigLib: Promise.resolve(oniguruma),
-    loadGrammar: async () => JSON.parse(read("../" + contribution.path))
-  });
-  const grammar = await registry.loadGrammar(contribution.scopeName);
-  function scopes(lines) {
-    let state = INITIAL;
-    return lines.map(line => {
-      const { tokens, ruleStack } = grammar.tokenizeLine(line, state);
-      state = ruleStack;
-      return tokens.map(token => [line.slice(token.startIndex, token.endIndex), token.scopes.at(-1)]);
+test("TODO emphasis and name ranges skip line comments, block comments and quoted literals", () => {
+  const lines = [
+    'print("🔬 !! literal /*") !! actual note',
+    "/* !! hidden", "function pretend() */ real()  // !! hidden", "// !! hidden again",
+    "number n = 5 // 2 // quotient", "  !! implement later"
+  ];
+  const { notes } = highlightDocument(lines);
+  assert.deepEqual(notes.map(({ line, start, length }) => lines[line].slice(start, start + length)),
+    ["!! actual note", "!! implement later"]);
+  assert.deepEqual(nameTokens(lines).map(([name]) => name), ["print", "real", "n"]);
+});
+
+test("TextMate uses Studio's lexical categories including floor division and multi-line comments", async () => {
+  await oniguruma.loadWASM(readFileSync(require.resolve("vscode-oniguruma/release/onig.wasm")));
+  const registry = new Registry({ onigLib: Promise.resolve(oniguruma), loadGrammar: async () => grammar });
+  const tokenizer = await registry.loadGrammar("source.irl");
+  const lines = [
+    'return mock(array[int]) !! read inputs', 'int n = 5 // 2 // quotient',
+    'total//count', 'total // (count)  // 2 operands', '"https://host/ // word /* literal */"',
+    "/* !! hidden", "still a comment */ return -1.5e+2", "  // read measurements",
+    "procedure f():", "  if true and not false then", "    return null"
+  ];
+  let state = INITIAL;
+  const actual = lines.map(line => {
+    const result = tokenizer.tokenizeLine(line, state);
+    state = result.ruleStack;
+    return result.tokens.flatMap(t => {
+      const scope = t.scopes.at(-1);
+      return ["source.irl", "meta.identifier.irl"].includes(scope) ? [] :
+        [[line.slice(t.startIndex, t.endIndex).trim(), scope.split(".")[0]]];
     });
-  }
-  const result = scopes(study);
-  function role(text, word) {
-    const row = result[study.indexOf(text)];
-    return row.find(([value]) => value === word)?.[1];
-  }
-  assert.equal(role("import types", "types"), "entity.name.namespace.irl");
-  const annotation = "        batch: array[types.Sample] | null";
-  for (const [word, scope] of [
-    ["array", "support.type.primitive.irl"], ["types", "entity.name.namespace.irl"],
-    [".", "punctuation.accessor.irl"], ["Sample", "entity.name.type.irl"], ["|", "keyword.operator.type.irl"]
-  ]) assert.equal(role(annotation, word), scope);
-  assert.equal(role("    [collect a sample](steps/collect.irl)", "steps/collect.irl"), "markup.underline.link.irl");
-  assert.equal(role("if sample.title is missing,", "if"), "keyword.control.irl");
-  assert.equal(role("return the sample.title", "return"), "keyword.control.irl");
-  assert.equal(role("    if the text says sample.title, quote it literally", "if"), undefined);
-  assert.equal(role("return sample.title verbatim", "return"), undefined);
-  assert.ok(scopes(types)[5].some(([name, scope]) => name === "parameters" && scope === "variable.other.property.irl"));
-  assert.ok(scopes(["an example is,", "", "if example text", "return the result"])[3]
-    .some(([word, scope]) => word === "return" && scope === "keyword.control.irl"));
+  });
+  assert.deepEqual(actual, [
+    [["return", "keyword"], ["mock", "keyword"], ["array", "support"], ["int", "support"], ["!! read inputs", "markup"]],
+    [["int", "support"], ["5", "constant"], ["2", "constant"], ["// quotient", "comment"]],
+    [], [["// 2 operands", "comment"]], [['"https://host/ // word /* literal */"', "string"]],
+    [["/*", "comment"], ["!! hidden", "comment"]],
+    [["still a comment", "comment"], ["*/", "comment"], ["return", "keyword"], ["1.5e+2", "constant"]],
+    [["// read measurements", "comment"]], [["procedure", "keyword"]],
+    [["if", "keyword"], ["true", "keyword"], ["and", "keyword"], ["not", "keyword"], ["false", "keyword"], ["then", "keyword"]],
+    [["return", "keyword"], ["null", "keyword"]]
+  ]);
   registry.dispose();
 });
