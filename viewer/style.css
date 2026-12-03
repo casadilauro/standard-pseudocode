@@ -98,6 +98,11 @@ ul { padding-left: 19px; font-size: 14px; }
 .procedures button { flex: none; width: 24px; padding: 4px 0; color: inherit; background: transparent; border: 0; cursor: pointer; }
 .procedures button[hidden] + a { margin-left: 24px; }
 .procedures a:hover, .procedures button:hover { background: #e5eae2; }
+#file-tree summary, #file-tree a { padding: 4px 8px; border-radius: 5px; }
+#file-tree summary { cursor: pointer; font-weight: 600; }
+#file-tree summary:hover, #file-tree summary:focus-visible { background: #e5eae2; }
+#file-tree a { display: block; }
+#file-tree a[aria-current="page"] { background: #dee6db; }
 #flow [data-action-line] { cursor: pointer; }
 .extension { overflow-wrap: anywhere; }
 @media (max-width: 850px) {

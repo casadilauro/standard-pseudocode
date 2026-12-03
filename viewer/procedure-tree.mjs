@@ -25,12 +25,16 @@ export function pageHref(trail, routine) {
 
 export function targetHref(trail, target) {
   const [file, routine] = target.split("#");
-  return pageHref(file ? follow(trail, relativePath(trail.at(-1), file)) : trail, routine);
+  const current = trail.at(-1);
+  const path = file ? relativePath(current, file) : current;
+  return pageHref(current.endsWith(".irl") ? [path] : follow(trail, path), routine);
 }
 
 export function readTrail(search) {
   const query = new URLSearchParams(search);
-  return [...query.getAll("parent"), query.get("file") || ""].reduce(
+  const file = query.get("file") || "";
+  if (file.endsWith(".irl")) return [relativePath("", file)];
+  return [...query.getAll("parent"), file].reduce(
     (trail, path) => follow(trail, relativePath("", path)), []);
 }
 
@@ -49,14 +53,6 @@ export function routineLinks(body, parent) {
   }
   visit(body);
   return links;
-}
-
-export function documentLinks(doc, path) {
-  if (!path.endsWith(".irl")) return routineLinks(doc.body, path);
-  return new Map(doc.imports.map(({name}) => {
-    const file = name + ".irl";
-    return [relativePath(path, file), file];
-  }));
 }
 
 export function drawTree(container, active, expanded, loadPage) {

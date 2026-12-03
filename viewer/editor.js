@@ -1,5 +1,6 @@
 import { lowerControlFlow } from "./compiler.mjs?v=2";
-import { documentLinks, drawTree, pageHref, readTrail, targetHref } from "./procedure-tree.mjs";
+import { drawTree, pageHref, readTrail, routineLinks, targetHref } from "./procedure-tree.mjs";
+import { createFileExplorer } from "./file-tree.mjs";
 import { drawFlowchart, siblingHref } from "./flowchart.mjs";
 import { createSourceEditor, setSourceLanguage } from "./spe-editor.js";
 
@@ -11,6 +12,8 @@ const flow = document.querySelector("#flow");
 const routineChoice = document.querySelector("#routine-choice");
 const routineSelect = routineChoice.querySelector("select");
 const tree = document.querySelector("#routine-tree");
+const files = document.querySelector("#file-tree");
+const selectFile = createFileExplorer(files);
 const pages = new Map();
 const expanded = new Set();
 let trail = readTrail(location.search);
@@ -124,7 +127,7 @@ async function readPage(path) {
       page.source = initialSource;
     }
     page.doc = await parseSource(path, page.source);
-    page.links = documentLinks(page.doc, path);
+    if (!path.endsWith(".irl")) page.links = routineLinks(page.doc.body, path);
   } catch (error) {
     page.error = error.message;
   }
@@ -137,7 +140,7 @@ function loadPage(path) {
 }
 
 function showTree() {
-  drawTree(tree, trail, expanded, loadPage);
+  if (!tree.hidden) drawTree(tree, trail, expanded, loadPage);
 }
 
 function render(result) {
@@ -269,7 +272,7 @@ async function update(page, version, path) {
     if (version !== page.revision) return;
     page.doc = doc;
     page.parsedRevision = version;
-    page.links = documentLinks(doc, path);
+    if (!path.endsWith(".irl")) page.links = routineLinks(doc.body, path);
     page.error = "";
     if (current === page) render(doc);
     showTree();
@@ -295,11 +298,20 @@ source.onDidChangeModelContent(event => {
 async function openSource() {
   const request = ++generation;
   trail = readTrail(location.search);
-  for (let depth = 1; depth <= trail.length; depth++) expanded.add(pageHref(trail.slice(0, depth)));
   const path = sourcePath();
   current = null;
   routineChoice.hidden = true;
   const language = path.endsWith(".irl") ? "irl" : "spe";
+  tree.hidden = language === "irl";
+  files.hidden = language !== "irl";
+  const sidebarTitle = language === "irl" ? "Files" : "Procedures";
+  document.querySelector("#procedure-heading").textContent = sidebarTitle;
+  pane.querySelector('option[value="procedures"]').textContent = sidebarTitle;
+  if (language === "irl") {
+    selectFile(path);
+  } else {
+    for (let depth = 1; depth <= trail.length; depth++) expanded.add(pageHref(trail.slice(0, depth)));
+  }
   setSourceLanguage(source, language);
   document.querySelector(".language").textContent = language === "irl" ? "Intermediate Representation Language" : "Structured Procedural English";
   document.querySelector("#irl-hint").hidden = language !== "irl";
@@ -329,10 +341,10 @@ async function openSource() {
 }
 
 document.addEventListener("click", event => {
-  const link = event.target.closest("#routine-tree a, #flow a.routine-link, #givens a.routine-link");
+  const link = event.target.closest("#routine-tree a, #file-tree a, #flow a.routine-link, #givens a.routine-link");
   if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  if (tree.contains(link)) showPane("editor");
+  if (tree.contains(link) || files.contains(link)) showPane("editor");
   history.pushState(null, "", link.getAttribute("href"));
   openSource();
 });

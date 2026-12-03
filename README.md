@@ -145,6 +145,8 @@ a nested array. Use it in an assignment, a call, or directly in `return`.
 Open **Examples → IRL · AI Scientist v2**. Studio starts at `procedure main` in
 `ai-scientist-v2.irl`. Select a call in the diagram to open the callee’s file
 and routine. **Referenced routines** includes nested calls and callbacks.
+The **Files** sidebar shows IRL files in their project folders. Expand a folder
+to browse its files, including modules the current file does not import.
 Browser Back returns to the caller. [Open the IRL workflow](http://127.0.0.1:8000/?file=examples/ai-scientist-v2.irl)
 
 Put `import study` at the top of an IRL file to load declarations from

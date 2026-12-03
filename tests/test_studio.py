@@ -12,6 +12,38 @@ from spe import parse_file
 
 
 class StudioTests(unittest.TestCase):
+    def test_file_explorer_lists_physical_folders_and_irl_files(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve() / "project"
+            folder = root / "models"
+            folder.mkdir(parents=True)
+            (root / "main.irl").write_text("import shared")
+            (root / "shared.irl").touch()
+            (root / ".hidden").mkdir()
+            (root / "notes.txt").touch()
+            (folder / "Independent.irl").touch()
+            (folder / "old.spe").touch()
+            (root / "elsewhere").symlink_to(root.parent, target_is_directory=True)
+            outside = root.parent / "outside.irl"
+            outside.touch()
+            (root / "outside.irl").symlink_to(outside)
+
+            def listing(directory):
+                request = Mock(path="/files?" + urlencode({"dir": directory}), wfile=BytesIO())
+                with patch.object(Path, "cwd", return_value=root):
+                    Editor.do_GET(request)
+                return request
+
+            for directory, expected in [
+                ("", {"folders": ["models"], "files": ["main.irl", "shared.irl"]}),
+                ("models", {"folders": [], "files": ["Independent.irl"]}),
+            ]:
+                request = listing(directory)
+                request.send_response.assert_called_once_with(200)
+                self.assertEqual(json.loads(request.wfile.getvalue()), expected)
+            for directory, status in [("..", 403), ("elsewhere", 403), (".hidden", 403), ("main.irl", 404)]:
+                self.assertEqual(listing(directory).send_error.call_args.args[0], status)
+
     def test_example_menu_and_diagram_links_reach_the_full_reconstruction(self):
         root = Path(__file__).resolve().parents[1]
         menu = (root / "viewer/index.html").read_text()
