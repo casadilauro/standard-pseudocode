@@ -1,0 +1,113 @@
+import types
+
+struct CompiledDraft:
+  types.Manuscript manuscript
+  string latex_diagnostics
+
+struct DraftInspection:
+  string abstract
+  array[types.RenderedFigure] rendered_figures
+  string compilation_findings
+
+function write_manuscript(types.ResearchProposal proposal, types.StudySummaries summaries, types.FinalFigures final_figures, string bibliography, types.SubmissionFormat submission_format, number reflection_rounds) -> types.Manuscript:
+  latex_source = draft_manuscript(proposal, summaries, final_figures, bibliography, submission_format)
+  draft = compile_manuscript(latex_source, bibliography, submission_format)
+  int round_index = 0
+  while round_index < reflection_rounds:
+    inspection = inspect_compiled_draft(draft.manuscript, final_figures, draft.latex_diagnostics)
+    array[string] figure_reviews = []
+    for figure in inspection.rendered_figures:
+      figure_reviews = figure_reviews + [review_rendered_figure(figure, inspection.abstract)]
+    revision = reflect_on_manuscript(draft.manuscript, summaries, inspection.rendered_figures, figure_reviews, inspection.compilation_findings, submission_format)
+    if revision is null:
+      return draft.manuscript
+    draft = compile_manuscript(revision, bibliography, submission_format)
+    round_index = round_index + 1
+  return draft.manuscript
+
+function draft_manuscript(types.ResearchProposal proposal, types.StudySummaries summaries, types.FinalFigures final_figures, string bibliography, types.SubmissionFormat submission_format) -> string:
+  /* Write the complete LaTeX manuscript in one pass using {{ venue_template }}. Report the measured findings, including negative or inconclusive results. Use the supplied bibliography and available figure filenames. Keep the main text within {{ page_limit }} pages.
+
+     Proposal:
+     {{ proposal }}
+
+     Experiment summaries:
+     {{ summaries }}
+
+     Bibliography:
+     {{ bibliography }}
+
+     Final figures and descriptions:
+     {{ figures }}
+
+     Plotting script:
+     {{ plotting_script }}
+  */
+  !! Render the prompt with submission_format.venue_template, submission_format.main_text_page_limit, proposal, summaries, bibliography, final_figures.figures and final_figures.plotting_script.
+  !! Ask the writing model for the complete LaTeX draft, grounding claims in the measured results and supplied citations.
+  return mock(string)
+
+function compile_manuscript(string latex_source, string bibliography, types.SubmissionFormat submission_format) -> CompiledDraft:
+  !! Compile latex_source with submission_format.venue_template, bibliography and referenced figure files. Capture this compilation's paper path and diagnostics.
+  compiled_paper_path = mock(string)
+  latex_diagnostics = mock(string)
+  return CompiledDraft(types.Manuscript(latex_source, compiled_paper_path), latex_diagnostics)
+
+function inspect_compiled_draft(types.Manuscript manuscript, types.FinalFigures final_figures, string latex_diagnostics) -> DraftInspection:
+  !! Extract the abstract and main-text page count from manuscript.compiled_paper_path.
+  abstract = mock(string)
+  page_count = mock(string)
+  !! Compare references in manuscript with final_figures.figures. List unresolved figure references and available plots the manuscript leaves unused.
+  references_and_unused_plots = mock(string)
+  compilation_findings = latex_diagnostics + "\nMain-text pages: " + page_count + "\n" + references_and_unused_plots
+  !! Enumerate the numbered figures rendered in this paper, including the appendix.
+  figure_numbers = mock(array[string])
+  array[types.RenderedFigure] rendered_figures = []
+  for figure_number in figure_numbers:
+    !! Extract the screenshot and caption for figure_number from the paper. Collect the passages that refer to this figure by number.
+    screenshot_path = mock(string)
+    caption = mock(string)
+    passages = mock(array[string])
+    rendered_figures = rendered_figures + [types.RenderedFigure(screenshot_path, caption, passages)]
+  return DraftInspection(abstract, rendered_figures, compilation_findings)
+
+function review_rendered_figure(types.RenderedFigure figure, string abstract) -> string:
+  /* Describe the image and assess its readability. Does the caption match the plotted data? Does the discussion explain the figure and its significance accurately?
+
+     Abstract:
+     {{ abstract }}
+
+     Caption:
+     {{ caption }}
+
+     Referring passages:
+     {{ passages }}
+  */
+  !! Render the prompt with abstract, figure.caption and figure.referring_passages. Send it with the screenshot at figure.screenshot_path to the vision-language reviewer.
+  return mock(string)
+
+function reflect_on_manuscript(types.Manuscript manuscript, types.StudySummaries summaries, array[types.RenderedFigure] rendered_figures, array[string] figure_reviews, string compilation_findings, types.SubmissionFormat submission_format) -> string | null:
+  /* Review this manuscript against the measured results, figure reviews and venue limits. Correct unsupported claims, unclear captions, duplicated figures and LaTeX issues. Update the discussion when figures move or change. Return the revised full LaTeX manuscript, or indicate that reflection is complete.
+
+     Manuscript:
+     {{ manuscript }}
+
+     Results:
+     {{ summaries }}
+
+     Figure reviews and duplicates:
+     {{ figure_findings }}
+
+     Diagnostics and page count:
+     {{ compilation_findings }}
+
+     Main-text page limit: {{ page_limit }}
+  */
+  !! Compare rendered_figures and their descriptions in figure_reviews across the main text and appendix for duplicates.
+  duplicates = mock(array[string])
+  figure_findings = figure_reviews + duplicates
+  !! Render the prompt with manuscript, summaries, figure_findings, compilation_findings and submission_format.main_text_page_limit. Ask the reasoning model for a full revision or a completion signal.
+  revision = mock(string | null)
+  if revision is null:
+    return null
+  return revision

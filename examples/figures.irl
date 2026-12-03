@@ -1,0 +1,41 @@
+import types
+
+function produce_final_figures(types.ResearchProposal proposal, types.StudySummaries summaries) -> types.FinalFigures:
+  comparisons = choose_figure_comparisons(proposal, summaries)
+  plotting_script = write_final_plotting_script(proposal, summaries, comparisons)
+  filenames = render_final_plots(plotting_script)
+  array[types.Figure] figures = []
+  for filename in filenames:
+    figures = figures + [describe_final_figure(filename)]
+  return types.FinalFigures(figures, plotting_script)
+
+function choose_figure_comparisons(types.ResearchProposal proposal, types.StudySummaries summaries) -> array[string]:
+  !! Read the baseline, research and ablation findings in summaries against proposal. Select comparisons that a figure communicates more clearly than a table.
+  selected = mock(array[string])
+  array[string] comparisons = []
+  for comparison in selected:
+    !! Consult the original experiment and plotting code for this comparison to determine what the values measure.
+    interpretation = mock(string)
+    !! Identify the exact stored NumPy paths or reported scalars that support this comparison.
+    data_reference = mock(string)
+    comparisons = comparisons + [comparison + ": " + interpretation + " (" + data_reference + ")"]
+  return comparisons
+
+function write_final_plotting_script(types.ResearchProposal proposal, types.StudySummaries summaries, array[string] comparisons) -> string:
+  /* Write one stand-alone Python script to plot the findings for this proposal: {{ proposal }}. Read measurements from the exact NumPy paths in the summaries and use reported scalar values where needed. Follow the original code when interpreting measurements. Group related comparisons into labeled panels. Give each figure its own error handler. Save the final plots in figures/. Return the complete script.
+
+     Experiment summaries:
+     {{ summaries }}
+  */
+  !! Render the prompt with proposal and summaries and send it with comparisons to the code generation model. Request readable axes and legends for the panels.
+  return mock(string)
+
+function render_final_plots(string plotting_script) -> array[string]:
+  !! Run plotting_script against the stored experiment data. Collect only filenames written under figures/ by this run.
+  return mock(array[string])
+
+function describe_final_figure(string filename) -> types.Figure:
+  /* Describe what this figure shows. Identify the axes, compared conditions and visible trends for the manuscript writer. */
+  !! Open the plot at filename and send the image and prompt to the vision-language model.
+  description = mock(string)
+  return types.Figure(filename, description)

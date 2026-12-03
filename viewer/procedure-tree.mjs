@@ -15,11 +15,17 @@ export function follow(trail, path) {
   return ancestor < 0 ? [...trail, path] : trail.slice(0, ancestor + 1);
 }
 
-export function pageHref(trail) {
+export function pageHref(trail, routine) {
   const query = new URLSearchParams();
   if (trail.at(-1)) query.set("file", trail.at(-1));
   for (const path of trail.slice(0, -1)) query.append("parent", path);
+  if (routine !== undefined) query.set("routine", routine);
   return "?" + query;
+}
+
+export function targetHref(trail, target) {
+  const [file, routine] = target.split("#");
+  return pageHref(file ? follow(trail, relativePath(trail.at(-1), file)) : trail, routine);
 }
 
 export function readTrail(search) {
@@ -43,6 +49,14 @@ export function routineLinks(body, parent) {
   }
   visit(body);
   return links;
+}
+
+export function documentLinks(doc, path) {
+  if (!path.endsWith(".irl")) return routineLinks(doc.body, path);
+  return new Map(doc.imports.map(({name}) => {
+    const file = name + ".irl";
+    return [relativePath(path, file), file];
+  }));
 }
 
 export function drawTree(container, active, expanded, loadPage) {

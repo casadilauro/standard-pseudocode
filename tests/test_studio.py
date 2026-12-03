@@ -78,6 +78,12 @@ class StudioTests(unittest.TestCase):
             invalid.send_response.assert_called_once_with(422)
             self.assertEqual(json.loads(invalid.wfile.getvalue())["line"], 1)
             self.post_source("../outside.irl", b"return").send_error.assert_called_once_with(403)
+            entry = "examples/ai-scientist-v2.irl"
+            program = self.post_source(entry, (root / entry).read_bytes())
+            program.send_response.assert_called_once_with(200)
+            parsed = json.loads(program.wfile.getvalue())
+            self.assertEqual([fn["name"] for fn in parsed["functions"]], ["main"])
+            self.assertEqual({ref["module"] for ref in parsed["routine_refs"]}, {"workshop", "ideas", "study"})
 
     def test_import_reads_siblings_within_the_project(self):
         with TemporaryDirectory() as tmp:

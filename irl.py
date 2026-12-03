@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 import re
 
-from spe import (Action, Document as SpeDocument, Field, ForEach, Function, IDENTIFIER, If, Or,
-                 Otherwise, ParseError, Record, Return, While)
+from spe import (Action, Document as SpeDocument, Field, ForEach, Function, IDENTIFIER, If, Import,
+                 Or, Otherwise, ParseError, Record, Return, While, read_source, resolve_modules)
 
 
 @dataclass(frozen=True)
@@ -17,8 +18,18 @@ class Todo:
 
 
 @dataclass(frozen=True)
+class RoutineRef:
+    caller: str | None
+    line: int
+    module: str | None
+    name: str
+    arity: int | None
+
+
+@dataclass(frozen=True)
 class Document(SpeDocument):
     todos: tuple[Todo, ...] = ()
+    routine_refs: tuple[RoutineRef, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -50,8 +61,8 @@ COMMENTS = re.compile(
     rf"{STRING}|{TODO}|(?P<line>^[ \t]*//[^\n]*|(?<!\S)//(?=[ \t]+[A-Za-z_])[^\n]*|(?<=  )//[^\n]*)"
     r"|(?P<block>/\*[\s\S]*?(?:\*/|\Z))", re.MULTILINE)
 TOKEN = re.compile(rf"{STRING}|{TODO}|{NUMBER}|{IDENTIFIER}|->|==|!=|<=|>=|//|\S")
-TYPES = {"string", "int", "float", "number", "bool", "array"}
-KEYWORDS = set("""const struct function procedure return if then else switch case default
+TYPES = {"string", "int", "float", "number", "bool", "array", "null"}
+KEYWORDS = set("""import const struct function procedure return if then else switch case default
                   for in while do and or not is true false input print mock""".split()) | TYPES
 PRECEDENCE = {"or": 1, "and": 2, "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4,
               ">=": 4, "is": 4, "+": 5, "-": 5, "*": 6, "/": 6, "//": 6, "%": 6, "^": 8}
@@ -70,8 +81,12 @@ def uncomment(source):
 
 
 class Line:
-    def __init__(self, number, text, original):
+    def __init__(self, number, text, original, modules):
         self.number = number
+        self.modules = modules
+        self.routine_refs = []
+        self.bindings = set()
+        self.routine = None
         self.text = text.rstrip()
         self.tokens = list(TOKEN.finditer(self.text))
         self.todo = None
@@ -112,22 +127,47 @@ class Line:
     def span(self, start):
         return self.text[self.tokens[start].start():self.tokens[self.pos - 1].end()]
 
+    def binding(self):
+        name = self.name()
+        if name in self.modules:
+            self.fail(f"‘{name}’ is an imported module name.")
+        self.bindings.add(name)
+        return name
+
+    def member(self, module):
+        self.require(".")
+        symbol = self.peek()
+        if module not in self.modules:
+            self.fail(f"Import ‘{module}’ to use its declarations.")
+        if symbol not in self.modules[module]:
+            self.fail(f"{module}.irl has no declaration named ‘{symbol}’.")
+        self.pos += 1
+        return self.modules[module][symbol]
+
     def annotation(self):
         start = self.pos
-        if self.accept("array"):
-            self.require("[")
-            self.annotation()
-            self.require("]")
-        elif self.peek() in TYPES:
-            self.pos += 1
-        else:
-            self.name()
+        while True:
+            if self.accept("array"):
+                self.require("[")
+                self.annotation()
+                self.require("]")
+            elif self.peek() in TYPES:
+                self.pos += 1
+            else:
+                name = self.name()
+                if self.peek() == "." or name in self.modules:
+                    if not isinstance(self.member(name), Record):
+                        self.fail("Use a struct name in a type annotation.")
+            if not self.accept("|"):
+                break
         return self.span(start)
 
     def expression(self, minimum=1):
         """Consume an expression and report whether it can be assigned to."""
         value = self.peek()
         target = False
+        callee = None
+        module = None
         if minimum <= 3 and self.accept("not"):
             self.expression(3)
         elif self.accept("+") or self.accept("-"):
@@ -141,14 +181,24 @@ class Line:
             self.require("(")
             self.annotation()
             self.require(")")
-        elif re.fullmatch(NUMBER, value) or re.fullmatch(STRING, value) or value in ("true", "false"):
+        elif re.fullmatch(NUMBER, value) or re.fullmatch(STRING, value) or value in ("true", "false", "null"):
             self.pos += 1
         else:
-            self.name()
-            target = True
+            name = self.name()
+            if name in self.modules:
+                symbol = self.member(name)
+                if isinstance(symbol, Routine):
+                    module, callee = name, symbol.name
+            else:
+                callee = name
+                target = True
+        if callee and self.peek() not in ("(", "[", ".", "="):
+            self.routine_refs.append(RoutineRef(self.routine, self.number, module, callee, None))
         while self.peek() in ("(", "[", "."):
             if self.accept("("):
-                self.arguments(")")
+                arity = self.arguments(")")
+                if callee:
+                    self.routine_refs.append(RoutineRef(self.routine, self.number, module, callee, arity))
                 target = False
             elif self.accept("["):
                 self.expression()
@@ -156,6 +206,7 @@ class Line:
             else:
                 self.require(".")
                 self.name()
+            callee = None
         while (rank := PRECEDENCE.get(self.peek(), 0)) >= minimum:
             operator = self.peek()
             self.pos += 1
@@ -164,11 +215,15 @@ class Line:
         return target
 
     def arguments(self, close):
-        if not self.accept(close):
+        if self.accept(close):
+            return 0
+        arity = 1
+        self.expression()
+        while self.accept(","):
             self.expression()
-            while self.accept(","):
-                self.expression()
-            self.require(close)
+            arity += 1
+        self.require(close)
+        return arity
 
     def expr_text(self):
         start = self.pos
@@ -185,15 +240,17 @@ class Parser:
         self.raw = source.splitlines()
         self.lines = []
         self.todos = []
+        self.modules = {}
         routine = None
         for n, text in enumerate(uncomment("\n".join(self.raw)).split("\n"), 1):
             if not text.strip():
                 continue
-            line = Line(n, text, self.raw[n - 1])
+            line = Line(n, text, self.raw[n - 1], self.modules)
             if line.tokens:
                 self.lines.append(line)
                 if not line.indent:
                     routine = line.peek(1) if line.peek() in ("function", "procedure") else None
+                line.routine = routine
             if line.todo:
                 owner = routine if line.indent or line.tokens else None
                 self.todos.append(Todo(line.todo, n, owner))
@@ -262,7 +319,7 @@ class Parser:
                 line.fail("Expected at least one case.")
             return Switch(expression, n, tuple(cases), otherwise)
         if line.accept("for"):
-            item = line.name()
+            item = line.binding()
             line.require("in")
             collection = line.expr_text()
             return ForEach(f"{item} in {collection}", n, self.suite(line))
@@ -280,11 +337,13 @@ class Parser:
             result = line.expr_text() if line.peek() else None
             line.end()
             return Return(n, result)
-        named_type = (line.peek() not in KEYWORDS and re.fullmatch(IDENTIFIER, line.peek())
-                      and re.fullmatch(IDENTIFIER, line.peek(1)) and line.peek(1) not in KEYWORDS)
-        if line.accept("const") or line.peek() in TYPES or named_type:
+        # A declaration has a separate variable name just before the assignment.
+        assign = next((i for i, t in enumerate(line.tokens) if t[0] == "="), 0)
+        declared = (assign >= 2 and line.tokens[assign - 2][0] != "."
+                    and re.fullmatch(IDENTIFIER, line.tokens[assign - 1][0]))
+        if line.accept("const") or declared:
             line.annotation()
-            line.name()
+            line.binding()
             line.require("=")
             line.expression()
         else:
@@ -292,15 +351,33 @@ class Parser:
             if line.accept("="):
                 if not target:
                     line.fail("Expected an assignment target.")
+                if line.pos == 2:
+                    line.bindings.add(line.tokens[0][0])
                 line.expression()
         line.end()
         return Action(line.text.strip(), n)
 
-    def document(self):
-        records, routines, body = [], [], []
+    def document(self, load):
+        imports, records, routines, body = [], [], [], []
         names = set()
         for line in self.rows(0):
             kind = line.peek()
+            if kind == "import":
+                if body or records or routines:
+                    line.fail("Place imports before declarations and statements.")
+                line.require("import")
+                name = line.name()
+                line.end()
+                if name in names:
+                    line.fail(f"Duplicate import of ‘{name}’.")
+                module = Import(name, line.number)
+                library = load(module)
+                if library.body or any(fn.kind == "procedure" and fn.name == "main" for fn in library.functions):
+                    line.fail(f"Imported module {name}.irl must contain library declarations only. Keep main in the entry file.")
+                imports.append(module)
+                self.modules[name] = {d.name: d for d in (*library.records, *library.functions)}
+                names.add(name)
+                continue
             if kind not in ("function", "procedure", "struct"):
                 body.append(self.statement(line))
                 continue
@@ -329,20 +406,49 @@ class Parser:
                         annotation = ""
                     else:
                         annotation = line.annotation()
-                    params.append(Field(line.name(), annotation, line.number))
+                    params.append(Field(line.binding(), annotation, line.number))
                     if not line.accept(","):
                         break
                 line.require(")")
             returns = (Field("result", line.annotation(), line.number),) if line.accept("->") else ()
             routines.append(Routine(name, tuple(params), returns, line.number, kind,
                                     self.suite(line, optional_colon=True)))
-        return Document((), tuple(body), tuple(records), tuple(routines), todos=tuple(self.todos))
+        local = {fn.name: fn for fn in routines}
+        bindings = {}
+        for line in self.lines:
+            bindings.setdefault(line.routine, set()).update(line.bindings)
+        references = []
+        for line in self.lines:
+            for ref in line.routine_refs:
+                if not ref.module and ref.name in bindings[ref.caller]:
+                    continue
+                fn = self.modules[ref.module][ref.name] if ref.module else local.get(ref.name)
+                if fn is None:
+                    continue
+                expected = len(fn.parameters)
+                if ref.arity is not None and expected != ref.arity:
+                    unit = "argument" if expected == 1 else "arguments"
+                    raise ParseError(ref.line, line.indent + 1,
+                                     f"{fn.name} expects {expected} {unit}, got {ref.arity}.")
+                references.append(ref)
+        return Document((), tuple(body), tuple(records), tuple(routines), imports=tuple(imports),
+                        todos=tuple(self.todos), routine_refs=tuple(references))
 
 
-def parse(source: str) -> Document:
+def _parse(source, load) -> Document:
     parser = Parser(source)
     try:
-        return parser.document()
+        return parser.document(load)
     except RecursionError:
-        line = parser.lines[max(0, parser.pos - 1)]
-        raise ParseError(line.number, line.indent + 1, "IRL nesting is too deep.") from None
+        line = parser.lines[parser.pos - 1].number if parser.pos else 1
+        raise ParseError(line, 1, "IRL nesting is too deep.") from None
+
+
+def parse(source: str, *, base_dir: Path | str = ".", module_name: str | None = None) -> Document:
+    document, _ = resolve_modules(source, base_dir, ".irl", _parse, module_name)
+    return document
+
+
+def parse_file(path: Path | str) -> Document:
+    path = Path(path)
+    return parse(read_source(path).decode("utf-8"), base_dir=path.parent, module_name=path.stem)

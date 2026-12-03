@@ -1,0 +1,73 @@
+import types
+
+struct MeasurementCheck:
+  types.ExperimentNode aggregation_node
+  bool sufficient_measurements
+
+function replicate_experiment(types.ExperimentNode selected_experiment, array[number] replication_seeds) -> types.ReplicationResults:
+  array[types.ExperimentNode] replications = []
+  for seed in replication_seeds:
+    replication = run_seeded_replication(selected_experiment, seed)
+    replications = replications + [replication]
+  check = collect_replicate_measurements(replications)
+  if not check.sufficient_measurements:
+    return types.ReplicationResults(replications, [], [], check.aggregation_node)
+  return summarize_replicate_variation(replications, check.aggregation_node)
+
+function run_seeded_replication(types.ExperimentNode selected_experiment, number seed) -> types.ExperimentNode:
+  !! Create a child of selected_experiment and run its code with the same data and settings, changing only the seed.
+  !! Retain this run's outcome, measured values and data paths in the child.
+  return mock(types.ExperimentNode)
+
+function collect_replicate_measurements(array[types.ExperimentNode] replications) -> MeasurementCheck:
+  !! Allocate an identifier for the aggregation node in the study tree.
+  identifier = mock(string)
+  aggregation_run = types.ExperimentRun("Aggregate replicate measurements", "", 0, [], [], [], "", "", "", [], "", "collecting")
+  aggregation_node = types.ExperimentNode(identifier, [aggregation_run])
+  by_metric = dict()
+  for replication in replications:
+    for run in replication.runs:
+      aggregation_run.data_paths.extend(run.data_paths)
+      for measurement in run.measurements:
+        by_condition = by_metric.setdefault(measurement.metric, dict())
+        by_replication = by_condition.setdefault(measurement.condition, dict())
+        by_replication.setdefault(replication.identifier, []).append(measurement)
+  array[string] findings = []
+  sufficient_measurements = len(by_metric) > 0
+  if not sufficient_measurements:
+    findings.append("No measured replicates.")
+  for metric in by_metric:
+    for condition in by_metric[metric]:
+      observations = by_metric[metric][condition]
+      for replication in replications:
+        values = observations.get(replication.identifier)
+        if values is null:
+          findings.append("Missing {} in {} for replicate {}.".format(metric, condition, replication.identifier))
+        else:
+          aggregation_run.measurements.extend(values)
+      if len(observations) < 2:
+        sufficient_measurements = false
+        findings.append("Fewer than two measured replicates for {} in {}.".format(metric, condition))
+  aggregation_run.execution_feedback = "\n".join(findings)
+  if not sufficient_measurements:
+    aggregation_run.status = "incomplete"
+    return MeasurementCheck(aggregation_node, false)
+  aggregation_run.status = "ready"
+  return MeasurementCheck(aggregation_node, true)
+
+function summarize_replicate_variation(array[types.ExperimentNode] replications, types.ExperimentNode aggregation_node) -> types.ReplicationResults:
+  !! Generate one Python script to read the stored replicate measurements by condition and metric, calculate means and standard deviations, and plot them.
+  aggregation_script = mock(string)
+  !! Execute aggregation_script on replications. Collect the statistics and summary figures actually produced by this run.
+  statistics = mock(array[types.ReplicationStatistic])
+  figures = mock(array[types.Figure])
+  aggregation_run = aggregation_node.runs[0]
+  aggregation_run.experiment_script = aggregation_script
+  for statistic in statistics:
+    mean = types.Measurement(statistic.metric + " (mean)", statistic.condition, statistic.mean)
+    deviation = types.Measurement(statistic.metric + " (standard deviation)", statistic.condition, statistic.standard_deviation)
+    aggregation_run.measurements = aggregation_run.measurements + [mean, deviation]
+  aggregation_run.figures = figures
+  aggregation_run.status = "summarized"
+  aggregation_node.runs[0] = aggregation_run
+  return types.ReplicationResults(replications, statistics, figures, aggregation_node)

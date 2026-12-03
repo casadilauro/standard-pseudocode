@@ -1,0 +1,207 @@
+struct ExperimentNode:
+  string identifier
+  array[ExperimentRun] runs
+
+struct ExperimentReplicationInput:
+  ExperimentNode selected_experiment
+  array[number] replication_seeds
+
+struct ExperimentRun:
+  string plan
+  string experiment_script
+  number runtime_in_seconds
+  array[Measurement] measurements
+  array[string] training_curve_paths
+  array[string] data_paths
+  string execution_feedback
+  string error_trace
+  string plotting_script
+  array[Figure] figures
+  string figure_critique
+  string status
+
+struct ExperimentSelectionInput:
+  string stage_objective
+  array[ExperimentNode] qualifying_experiments
+
+struct ExperimentSummarizationInput:
+  array[StageRecord] stage_records
+
+struct ExperimentSummary:
+  string findings
+  array[Measurement] measurements
+  array[ReplicationStatistic] replication_statistics
+  array[string] experiment_code
+  array[string] plotting_code
+  array[Figure] figures
+  array[string] data_paths
+
+struct ExperimentTree:
+  ResearchProposal proposal
+  ExperimentNode root
+  array[ExperimentNode] nodes
+
+struct Figure:
+  string filename
+  string description
+
+struct FigurePreparationInput:
+  ResearchProposal proposal
+  StudySummaries summaries
+
+struct FinalFigures:
+  array[Figure] figures
+  string plotting_script
+
+struct Manuscript:
+  string latex_source
+  string compiled_paper_path
+
+struct ManuscriptReviewInput:
+  Manuscript manuscript
+
+struct ManuscriptWritingInput:
+  ResearchProposal proposal
+  StudySummaries summaries
+  FinalFigures final_figures
+  string bibliography
+  SubmissionFormat submission_format
+  number reflection_rounds
+
+struct Measurement:
+  string metric
+  string condition
+  number value
+
+struct QualifyingStageResult:
+  StageLog log
+  array[ExperimentNode] qualifying_experiments
+
+struct ReplicationResults:
+  array[ExperimentNode] replication_nodes
+  array[ReplicationStatistic] summary_statistics
+  array[Figure] aggregation_figures
+  ExperimentNode aggregation_node
+
+struct ReplicationStatistic:
+  string metric
+  string condition
+  number mean
+  number standard_deviation
+
+struct ResearchProposal:
+  string name
+  string title
+  string short_hypothesis
+  string related_work
+  string abstract
+  array[string] experiments
+  array[string] risks_and_limitations
+
+struct ReviewedManuscript:
+  Manuscript manuscript
+  string automated_review
+
+struct SearchSettings:
+  number parallel_batch_size
+  number debug_probability
+  number maximum_debug_depth
+
+struct Stage:
+  string name
+  string objective
+
+struct StageAllocation:
+  Stage stage
+  number node_limit
+
+struct StageCheckpoint:
+  ExperimentNode selected_experiment
+  StageLog log
+
+struct StageCheckpointInput:
+  Stage completed_stage
+  ExperimentNode selected_experiment
+  StageLog log
+
+struct StageHandoffInput:
+  ExperimentNode selected_experiment
+  array[Stage] remaining_stages
+
+struct StageLog:
+  Stage stage
+  array[ExperimentNode] nodes
+
+struct StageRecord:
+  StageLog log
+  ReplicationResults replication_results
+
+struct StageSearchInput:
+  Stage stage
+  ExperimentNode root
+  ResearchProposal proposal
+  number node_allocation
+  number remaining_study_time_in_seconds
+  SearchSettings search_settings
+
+struct StudySummaries:
+  ExperimentSummary baseline
+  ExperimentSummary research
+  ExperimentSummary ablation
+
+struct SubmissionFormat:
+  string venue_template
+  number main_text_page_limit
+
+struct UnmetStageObjective:
+  StageLog log
+  string unmet_objective
+
+struct ArchivedProposal:
+  ResearchProposal idea
+  array[number] score
+
+struct FinalizationArguments:
+  ResearchProposal idea
+
+struct IdeaAction:
+  string action
+  SearchArguments | FinalizationArguments arguments
+
+struct LiteratureResult:
+  string paper_identifier
+  string title
+  array[string] authors
+  string venue
+  array[number] year
+  string abstract
+  array[number] citation_count
+
+struct SearchArguments:
+  string query
+
+struct QueuedExperiment:
+  ExperimentNode parent
+  string child_experiment_task
+
+struct RenderedFigure:
+  string screenshot_path
+  string caption
+  array[string] referring_passages
+
+struct WorkshopSubmission:
+  ResearchProposal proposal
+  number study_seed
+  Manuscript manuscript
+
+struct RunSettings:
+  number run_seed
+  array[number] study_seeds
+  int reflection_rounds
+  number study_runtime_limit_in_seconds
+  number node_runtime_limit_in_seconds
+  array[StageAllocation] stage_allocations
+  SearchSettings search_settings
+  array[number] replication_seeds
+  SubmissionFormat submission_format
+  string bibliography

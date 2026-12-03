@@ -71,7 +71,10 @@ class Editor(SimpleHTTPRequestHandler):
                 return
         try:
             source = self.rfile.read(size).decode("utf-8")
-            payload = irl.parse(source) if filename and filename.endswith(".irl") else parse(source, base_dir=directory)
+            if filename and filename.endswith(".irl"):
+                payload = irl.parse(source, base_dir=directory, module_name=Path(filename).stem)
+            else:
+                payload = parse(source, base_dir=directory)
             status = 200
         except UnicodeDecodeError:
             self.send_error(400, "Expected UTF-8 source")

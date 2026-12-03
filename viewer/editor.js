@@ -1,5 +1,5 @@
 import { lowerControlFlow } from "./compiler.mjs?v=2";
-import { drawTree, follow, pageHref, readTrail, relativePath, routineLinks } from "./procedure-tree.mjs";
+import { documentLinks, drawTree, pageHref, readTrail, targetHref } from "./procedure-tree.mjs";
 import { drawFlowchart, siblingHref } from "./flowchart.mjs";
 import { createSourceEditor, setSourceLanguage } from "./spe-editor.js";
 
@@ -124,7 +124,7 @@ async function readPage(path) {
       page.source = initialSource;
     }
     page.doc = await parseSource(path, page.source);
-    page.links = routineLinks(page.doc.body, path);
+    page.links = documentLinks(page.doc, path);
   } catch (error) {
     page.error = error.message;
   }
@@ -154,11 +154,35 @@ function render(result) {
   current.routine = selected?.name ?? "";
   routineSelect.value = current.routine;
   const graph = lowerControlFlow(selected?.body ?? result.body);
+  const targets = new Map();
+  const calls = new Map();
+  for (const ref of result.routine_refs ?? []) {
+    if (ref.caller !== (selected?.name ?? null)) continue;
+    const target = (ref.module ? ref.module + ".irl" : "") + "#" + ref.name;
+    targets.set(ref.line, target);
+    calls.set(target, (ref.module ? ref.module + "." : "") + ref.name);
+  }
+  for (const node of graph.nodes) {
+    if (targets.has(node.id)) node.target = targets.get(node.id);
+  }
   flow.replaceChildren(graph.nodes.length ? drawFlowchart(graph.nodes, sourcePath(),
-    target => pageHref(follow(trail, relativePath(sourcePath(), target)))) : "No procedure steps defined.");
+    target => targetHref(trail, target)) : "No procedure steps defined.");
   document.querySelector("#ast").textContent = JSON.stringify(result, null, 2);
   document.querySelector("#graph").textContent = JSON.stringify(graph, null, 2);
   const givens = document.createDocumentFragment();
+  if (calls.size) {
+    const list = document.createElement("ul");
+    for (const [target, name] of calls) {
+      const link = document.createElement("a");
+      link.href = targetHref(trail, target);
+      link.textContent = name;
+      link.className = "routine-link";
+      const item = document.createElement("li");
+      item.append(link);
+      list.append(item);
+    }
+    givens.append(disclosure("Referenced routines", list));
+  }
   for (const note of result.todos ?? []) {
     if (note.routine && note.routine !== selected?.name) continue;
     const item = document.createElement("li");
@@ -169,11 +193,12 @@ function render(result) {
   for (const {name} of result.imports) {
     const item = document.createElement("li");
     const link = document.createElement("a");
-    link.textContent = name + ".spe";
+    const irl = sourcePath().endsWith(".irl");
+    link.textContent = name + (irl ? ".irl" : ".spe");
     link.href = siblingHref(sourcePath(), link.textContent);
     link.target = "_blank";
     link.rel = "noopener";
-    item.append("Imported types from ", link);
+    item.append(irl ? "Imported module " : "Imported types from ", link);
     givens.append(item);
   }
   for (const fn of result.functions) {
@@ -212,9 +237,19 @@ function render(result) {
   statusText.textContent = graph.nodes.length || selected ? `Valid procedure · ${count} action${count === 1 ? "" : "s"}` : "Valid definitions";
 }
 
+function revealRoutine() {
+  const fn = current.doc?.functions.find(fn => fn.name === current.routine);
+  if (fn) {
+    source.setPosition({lineNumber: fn.line, column: 1});
+    source.revealLineNearTop(fn.line);
+  }
+}
+
 routineSelect.addEventListener("change", () => {
   current.routine = routineSelect.value;
+  history.replaceState(null, "", pageHref(trail, current.routine));
   render(current.doc);
+  revealRoutine();
   showStatus(current);
 });
 
@@ -234,7 +269,7 @@ async function update(page, version, path) {
     if (version !== page.revision) return;
     page.doc = doc;
     page.parsedRevision = version;
-    page.links = routineLinks(doc.body, path);
+    page.links = documentLinks(doc, path);
     page.error = "";
     if (current === page) render(doc);
     showTree();
@@ -283,15 +318,18 @@ async function openSource() {
   const page = await loadPage(path);
   if (request !== generation) return;
   current = page;
+  const requestedRoutine = new URLSearchParams(location.search).get("routine");
+  if (language === "irl") current.routine = requestedRoutine ?? undefined;
   source.setValue(page.source);
   source.updateOptions({readOnly: false});
   if (page.doc) render(page.doc);
+  if (requestedRoutine) revealRoutine();
   showStatus(page);
   showTree();
 }
 
 document.addEventListener("click", event => {
-  const link = event.target.closest("#routine-tree a, #flow a.routine-link");
+  const link = event.target.closest("#routine-tree a, #flow a.routine-link, #givens a.routine-link");
   if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   if (tree.contains(link)) showPane("editor");

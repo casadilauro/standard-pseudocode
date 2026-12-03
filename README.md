@@ -140,6 +140,26 @@ function load_measurements() -> array[number]:
 `mock(type)` stands in for a value of any IRL type, including a named struct or
 a nested array. Use it in an assignment, a call, or directly in `return`.
 
+### One entry point across files
+
+Open **Examples → IRL · AI Scientist v2**. Studio starts at `procedure main` in
+`ai-scientist-v2.irl`. Select a call in the diagram to open the callee’s file
+and routine. **Referenced routines** includes nested calls and callbacks.
+Browser Back returns to the caller. [Open the IRL workflow](http://127.0.0.1:8000/?file=examples/ai-scientist-v2.irl)
+
+Put `import study` at the top of an IRL file to load declarations from
+`study.irl` in the same directory. Call `study.conduct_study(...)` when the
+flow reaches that step. An import makes routines and structs available under
+their module name. Import order has no effect on the workflow. Within a module,
+call local functions by name. Imported files contain declarations only, with
+`procedure main` reserved for the entry file. Imports must be acyclic.
+
+Use qualified types in signatures and mocks, such as `types.RunSettings` or
+`mock(types.Manuscript)`. A union such as `types.ResearchProposal | null`
+describes the two possible results. Studio resolves imports from saved sibling
+files and checks their exported names. The Python entry point for the same
+check is `irl.parse_file("examples/ai-scientist-v2.irl")`.
+
 Use `/* ... */` for block comments and `//` for a comment line. Within a line,
 two spaces before `//` introduce a comment. A spaced word after a spaced
 `//` also starts a comment, as in `5 // 2 // quotient`. To divide by a named

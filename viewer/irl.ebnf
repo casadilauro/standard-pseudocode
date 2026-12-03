@@ -1,12 +1,14 @@
-document       = { struct_decl | function_decl | procedure_decl | statement } ;
+document       = { import_decl }, { struct_decl | function_decl | procedure_decl | statement } ;
+import_decl    = "import", identifier, NEWLINE ;
 struct_decl    = "struct", identifier, ":", NEWLINE, INDENT, field, { field }, DEDENT ;
 field          = type, identifier, NEWLINE ;
 function_decl  = "function", identifier, signature, routine_suite ;
 procedure_decl = "procedure", identifier, signature, routine_suite ;
 signature      = "(", [ parameter, { ",", parameter } ], ")", [ "->", type ] ;
 parameter      = [ type ], identifier ;
-type           = "string" | "int" | "float" | "number" | "bool"
-               | "array", "[", type, "]" | identifier ;
+type           = type_name, { "|", type_name } ;
+type_name      = "string" | "int" | "float" | "number" | "bool" | "null"
+               | "array", "[", type, "]" | identifier, [ ".", identifier ] ;
 
 suite          = ":", block ;
 routine_suite  = [ ":" ], block ;
@@ -36,12 +38,14 @@ product        = unary, { ( "*" | "/" | "//" | "%" ), unary } ;
 unary          = ( "+" | "-" ), unary | power ;
 power          = postfix, [ "^", unary ] ;
 postfix        = primary, { "(", [ arguments ], ")" | "[", expression, "]" | ".", identifier } ;
-primary        = identifier | number | string | "true" | "false"
+primary        = identifier | number | string | "true" | "false" | "null"
                | "mock", "(", type, ")"
                | "(", expression, ")" | "[", [ arguments ], "]" ;
 arguments      = expression, { ",", expression } ;
 
-(* Indent a suite with spaces. An indented comment alone may stand for its statements.
+(* import name resolves declarations from the sibling name.irl. Use name.function()
+   or name.Struct. Libraries contain declarations only. The entry file owns procedure main.
+   Indent a suite with spaces. An indented comment alone may stand for its statements.
    Identifiers start with an ASCII letter or underscore, followed by letters, digits
    or underscores. Keywords, type names, mock, input and print are reserved.
    Numbers are decimal with optional fraction and exponent. Strings use single or

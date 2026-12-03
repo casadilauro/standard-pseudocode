@@ -1,0 +1,79 @@
+import types
+
+struct NodeScript:
+  string plan
+  string experiment_script
+
+struct Execution:
+  bool succeeded
+  number elapsed_seconds
+  string error_trace
+  array[types.Measurement] measurements
+  array[string] training_curve_paths
+  array[string] data_paths
+
+struct PlotOutput:
+  bool succeeded
+  array[types.Figure] figures
+  string error_trace
+
+struct FigureReview:
+  string critique
+  bool flagged_issue
+
+function evaluate_node(types.ExperimentNode parent, string child_experiment_task, number runtime_limit_in_seconds) -> types.ExperimentNode:
+  script = prepare_node_script(parent, child_experiment_task)
+  node = execute_node_script(script.plan, script.experiment_script, runtime_limit_in_seconds)
+  if node.runs[0].status == "buggy":
+    return node
+  node = plot_node_measurements(node)
+  if node.runs[0].status == "buggy":
+    return node
+  return review_node_figures(node)
+
+function prepare_node_script(types.ExperimentNode parent, string child_experiment_task) -> NodeScript:
+  !! Ask the model for a concrete plan using the child task and the parent's code, measurements and feedback.
+  plan = mock(string)
+  !! Generate Python implementing the plan from data preparation through training and evaluation. For datasets on Hugging Face Hub, use datasets.load_dataset and the supplied splits. Save training losses, validation losses and measured metrics in NumPy files.
+  experiment_script = mock(string)
+  return NodeScript(plan, experiment_script)
+
+function execute_node_script(string plan, string experiment_script, number runtime_limit_in_seconds) -> types.ExperimentNode:
+  !! Run experiment_script in a Python interpreter with runtime_limit_in_seconds. Capture the execution outcome, elapsed time, measurements, saved paths and any error or timeout trace.
+  execution = mock(Execution)
+  !! Allocate an identifier for the child node.
+  identifier = mock(string)
+  run = types.ExperimentRun(plan, experiment_script, execution.elapsed_seconds, [], [], [], "", execution.error_trace, "", [], "", "buggy")
+  node = types.ExperimentNode(identifier, [run])
+  if not execution.succeeded:
+    return node
+  run.measurements = execution.measurements
+  run.training_curve_paths = execution.training_curve_paths
+  run.data_paths = execution.data_paths
+  !! Ask the language model for feedback on the successful execution.
+  run.execution_feedback = mock(string)
+  run.status = "executed"
+  return node
+
+function plot_node_measurements(types.ExperimentNode node) -> types.ExperimentNode:
+  run = node.runs[0]
+  !! Generate a plotting script from run.experiment_script and its saved measurements.
+  run.plotting_script = mock(string)
+  !! Execute run.plotting_script and collect only the figures it actually produced, including partial output on failure.
+  plots = mock(PlotOutput)
+  run.figures = plots.figures
+  if not plots.succeeded:
+    run.error_trace = plots.error_trace
+    run.status = "buggy"
+  return node
+
+function review_node_figures(types.ExperimentNode node) -> types.ExperimentNode:
+  run = node.runs[0]
+  !! Show run.figures to the vision-language reviewer. Ask whether labels and legends are legible and whether the presentation misrepresents the measured results.
+  review = mock(FigureReview)
+  run.figure_critique = review.critique
+  if review.flagged_issue:
+    run.status = "buggy"
+  else:
+    run.status = "non-buggy"
+  return node
