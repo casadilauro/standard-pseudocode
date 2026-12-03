@@ -64,6 +64,21 @@ class StudioTests(unittest.TestCase):
         Editor.do_POST(request)
         return request
 
+    def test_irl_source_dispatch_and_diagnostics(self):
+        root = Path(__file__).resolve().parents[1]
+        filename = "examples/total.irl"
+        with patch.object(Path, "cwd", return_value=root):
+            request = Mock(path="/source?file=" + filename, wfile=BytesIO())
+            Editor.do_GET(request)
+            request.send_response.assert_called_once_with(200)
+            response = self.post_source(filename, request.wfile.getvalue())
+            response.send_response.assert_called_once_with(200)
+            self.assertEqual(json.loads(response.wfile.getvalue())["functions"][-1]["kind"], "procedure")
+            invalid = self.post_source(filename, b"int result =")
+            invalid.send_response.assert_called_once_with(422)
+            self.assertEqual(json.loads(invalid.wfile.getvalue())["line"], 1)
+            self.post_source("../outside.irl", b"return").send_error.assert_called_once_with(403)
+
     def test_import_reads_siblings_within_the_project(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve() / "project"

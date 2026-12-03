@@ -97,11 +97,38 @@ a first experiment is,
 initialize the study tree
 ```
 
-With Studio running from this repository, choose **AI Scientist v2 example → Overview**.
+With Studio running from this repository, choose **Examples → AI Scientist v2 overview**.
 Follow a topic through idea generation, stage search, replication, writing and review.
 The same menu opens the workshop evaluation and shared type library. Select a linked
 step to see its procedure, or expand a signature, record or multiline prompt to
 read it alongside the diagram. [Open the example in Studio](http://127.0.0.1:8000/?file=examples/ai-scientist-v2.spe) · [Reading guide](examples/README.md)
+
+## Intermediate Representation Language
+
+Open **Examples → IRL · Sum measurements** to edit the bundled IRL example.
+For your own file, open `/?file=path/to/program.irl`. Studio selects the
+grammar and editor language from the extension. The routine selector previews
+an individual function, procedure, or the file’s top-level statements. A
+procedure named `main` opens first. Select **Grammar** for the [IRL syntax](viewer/irl.ebnf).
+
+```text
+function sum(number a, number b) -> number:
+  return a + b
+
+procedure main(a, b):
+  int result = sum(a, b)
+  return result
+```
+
+Indent blocks with spaces. Functions can omit parameter and return types.
+Struct fields, typed variables and constants accept primitives, struct names and
+`array[type]`. Switch cases take the first match. A `do:` suite runs before its
+trailing `while condition` test.
+
+Use `/* ... */` for block comments and `//` for a comment line. Within a line,
+two spaces before `//` introduce a comment. A spaced word after a spaced
+`//` also starts a comment, as in `5 // 2 // quotient`. To divide by a named
+value, write `total//count` or `total // (count)`.
 
 ## Grow a procedure tree
 

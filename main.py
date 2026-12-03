@@ -3,7 +3,11 @@ import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import irl
 from spe import ParseError, SOURCE_LIMIT, parse, project_path, read_source
+
+
+SOURCE_EXTENSIONS = (".spe", ".irl")
 
 
 class Editor(SimpleHTTPRequestHandler):
@@ -20,7 +24,7 @@ class Editor(SimpleHTTPRequestHandler):
             return super().do_GET()
         filename = parse_qs(url.query).get("file", [""])[0]
         try:
-            body = read_source(project_path(Path.cwd(), filename))
+            body = read_source(project_path(Path.cwd(), filename, SOURCE_EXTENSIONS))
         except ValueError as error:
             self.send_error(400, str(error))
             return
@@ -58,7 +62,7 @@ class Editor(SimpleHTTPRequestHandler):
         filename = parse_qs(url.query, keep_blank_values=True).get("file", [None])[0]
         if filename is not None:
             try:
-                directory = project_path(directory, filename).parent
+                directory = project_path(directory, filename, SOURCE_EXTENSIONS).parent
             except ValueError as error:
                 self.send_error(400, str(error))
                 return
@@ -67,7 +71,7 @@ class Editor(SimpleHTTPRequestHandler):
                 return
         try:
             source = self.rfile.read(size).decode("utf-8")
-            payload = parse(source, base_dir=directory)
+            payload = irl.parse(source) if filename and filename.endswith(".irl") else parse(source, base_dir=directory)
             status = 200
         except UnicodeDecodeError:
             self.send_error(400, "Expected UTF-8 source")

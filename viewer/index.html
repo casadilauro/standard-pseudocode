@@ -18,9 +18,9 @@
       <option value="preview">Preview</option>
     </select>
     <details class="examples" hidden>
-      <summary>AI Scientist v2 example</summary>
-      <nav aria-label="AI Scientist v2 procedures">
-        <a href="?file=examples/ai-scientist-v2.spe" target="_blank" rel="noopener">Overview</a>
+      <summary>Examples</summary>
+      <nav aria-label="Example procedures">
+        <a href="?file=examples/ai-scientist-v2.spe" target="_blank" rel="noopener">AI Scientist v2 overview</a>
         <a href="?file=examples/01-generate-idea.spe" target="_blank" rel="noopener">Generate an idea</a>
         <a href="?file=examples/02-run-study.spe" target="_blank" rel="noopener">Conduct a study</a>
         <a href="?file=examples/03-search-stage.spe" target="_blank" rel="noopener">Search a stage</a>
@@ -30,6 +30,7 @@
         <a href="?file=examples/07-write-manuscript.spe" target="_blank" rel="noopener">Write the manuscript</a>
         <a href="?file=examples/08-workshop-evaluation.spe" target="_blank" rel="noopener">Workshop evaluation</a>
         <a href="?file=examples/types.spe" target="_blank" rel="noopener">Shared types</a>
+        <a href="?file=examples/total.irl" target="_blank" rel="noopener">IRL · Sum measurements</a>
       </nav>
     </details>
   </header>
@@ -54,7 +55,7 @@ while comparisons remain,
     otherwise,
         compare the result with the baseline
 record the findings</div>
-      <p id="hint">Describe things in prose. Add known types and function signatures in <code>---</code> frontmatter above the steps. Edits stay in this tab.</p>
+      <p id="hint"><span id="spe-hint">Describe things in prose. Add known types and function signatures in <code>---</code> frontmatter above the steps.</span><span id="irl-hint" hidden>Indent each block with spaces.</span> Edits stay in this tab.</p>
       <p id="status" role="status">Reading source…</p>
     </section>
     <section class="preview">
@@ -72,6 +73,7 @@ record the findings</div>
           <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
         </div>
       </div>
+      <label id="routine-choice" hidden>Routine <select aria-label="Routine to preview"></select></label>
       <div class="canvas" id="diagram">
         <div id="context" hidden><h3>Procedure context</h3><ul id="givens"></ul></div>
         <div id="flow" hidden></div>

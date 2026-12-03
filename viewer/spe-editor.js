@@ -34,6 +34,26 @@ languages.setMonarchTokensProvider("spe", {
   },
 });
 
+languages.register({id: "irl", extensions: [".irl"]});
+languages.setMonarchTokensProvider("irl", {
+  tokenizer: {
+    root: [
+      [/^\s*\/\/.*| {2,}\/\/.*|\s\/\/(?=[ \t]+[A-Za-z_]).*/, "comment"],
+      [/\/\*/, "comment", "@comment"],
+      [/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/, "string"],
+      [/\b(?:struct|function|procedure|const|return|if|then|else|switch|case|default|for|in|while|do|and|or|not|is|true|false)\b/, "keyword"],
+      [/\b(?:string|int|float|number|bool|array)\b/, "type"],
+      [/\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/, "number"],
+      [/[A-Za-z_]\w*/, ""],
+    ],
+    comment: [[/\*\//, "comment", "@pop"], [/[^*]+|\*/, "comment"]],
+  },
+});
+
+export function setSourceLanguage(source, language) {
+  editor.setModelLanguage(source.getModel(), language);
+}
+
 editor.defineTheme("spe-studio", {
   base: "vs",
   inherit: true,

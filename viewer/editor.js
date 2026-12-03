@@ -1,13 +1,15 @@
 import { lowerControlFlow } from "./compiler.mjs?v=2";
 import { drawTree, follow, pageHref, readTrail, relativePath, routineLinks } from "./procedure-tree.mjs";
 import { drawFlowchart, siblingHref } from "./flowchart.mjs";
-import { createSourceEditor } from "./spe-editor.js";
+import { createSourceEditor, setSourceLanguage } from "./spe-editor.js";
 
 const container = document.querySelector("#source");
 const initialSource = container.textContent;
 const source = createSourceEditor(container);
 const statusText = document.querySelector("#status");
 const flow = document.querySelector("#flow");
+const routineChoice = document.querySelector("#routine-choice");
+const routineSelect = routineChoice.querySelector("select");
 const tree = document.querySelector("#routine-tree");
 const pages = new Map();
 const expanded = new Set();
@@ -62,14 +64,15 @@ document.querySelector("#views").addEventListener("change", event => {
   }
 });
 
-async function loadGrammar() {
+async function loadGrammar(language, request) {
   const grammar = document.querySelector("#grammar");
   try {
-    const response = await fetch("spe.ebnf");
+    const response = await fetch(language + ".ebnf");
     if (!response.ok) throw new Error();
-    grammar.textContent = await response.text();
+    const text = await response.text();
+    if (request === generation) grammar.textContent = text;
   } catch {
-    grammar.textContent = "Could not load the grammar. Reload the page to try again.";
+    if (request === generation) grammar.textContent = "Could not load the grammar. Reload the page to try again.";
   }
 }
 
@@ -115,7 +118,7 @@ async function readPage(path) {
         page.missing = true;
         return page;
       }
-      if (!response.ok) throw new Error(response.status === 413 ? "Source exceeds 1 MiB." : "Could not open this SPE file.");
+      if (!response.ok) throw new Error(response.status === 413 ? "Source exceeds 1 MiB." : "Could not open this source file.");
       page.source = await response.text();
     } else {
       page.source = initialSource;
@@ -138,7 +141,19 @@ function showTree() {
 }
 
 function render(result) {
-  const graph = lowerControlFlow(result.body);
+  const routines = result.functions.filter(fn => fn.body);
+  routineSelect.replaceChildren(...routines.map(fn => new Option(fn.kind + " " + fn.name, fn.name)));
+  if (result.body.length) routineSelect.add(new Option("Top-level statements", ""), 0);
+  routineChoice.hidden = routineSelect.length < 2;
+  let selected = routines.find(fn => fn.name === current.routine);
+  if (!selected && !(current.routine === "" && result.body.length)) {
+    selected = routines.find(fn => fn.kind === "procedure" && fn.name === "main")
+      ?? routines.find(fn => fn.kind === "procedure");
+    if (!selected && !result.body.length) selected = routines[0];
+  }
+  current.routine = selected?.name ?? "";
+  routineSelect.value = current.routine;
+  const graph = lowerControlFlow(selected?.body ?? result.body);
   flow.replaceChildren(graph.nodes.length ? drawFlowchart(graph.nodes, sourcePath(),
     target => pageHref(follow(trail, relativePath(sourcePath(), target)))) : "No procedure steps defined.");
   document.querySelector("#ast").textContent = JSON.stringify(result, null, 2);
@@ -181,7 +196,7 @@ function render(result) {
     givens.append(item);
   }
   document.querySelector("#context h3").textContent =
-    result.records.length && !result.body.length ? "Definitions" : "Procedure context";
+    result.records.length && !graph.nodes.length ? "Definitions" : "Procedure context";
   document.querySelector("#context").hidden = !givens.childElementCount;
   document.querySelector("#givens").replaceChildren(givens);
   flow.hidden = false;
@@ -189,6 +204,12 @@ function render(result) {
   const count = graph.nodes.filter(node => node.type === "Action").length;
   statusText.textContent = graph.nodes.length ? `Valid procedure · ${count} action${count === 1 ? "" : "s"}` : "Valid definitions";
 }
+
+routineSelect.addEventListener("change", () => {
+  current.routine = routineSelect.value;
+  render(current.doc);
+  showStatus(current);
+});
 
 function showStatus(page) {
   if (page.error) {
@@ -235,6 +256,14 @@ async function openSource() {
   for (let depth = 1; depth <= trail.length; depth++) expanded.add(pageHref(trail.slice(0, depth)));
   const path = sourcePath();
   current = null;
+  routineChoice.hidden = true;
+  const language = path.endsWith(".irl") ? "irl" : "spe";
+  setSourceLanguage(source, language);
+  document.querySelector(".language").textContent = language === "irl" ? "Intermediate Representation Language" : "Structured Procedural English";
+  document.querySelector("#irl-hint").hidden = language !== "irl";
+  document.querySelector("#spe-hint").hidden = language !== "spe";
+  document.querySelector("#grammar").textContent = "Loading grammar…";
+  loadGrammar(language, request);
   source.updateOptions({readOnly: true});
   source.setValue("");
   document.querySelector(".extension").textContent = path || ".spe";
@@ -279,6 +308,7 @@ function highlightAction(event) {
   });
   source.revealLineInCenterIfOutsideViewport(line);
   statusText.textContent = `Selected action on line ${line}.`;
+  if (sourcePath().endsWith(".irl")) return;
   if (sourcePath() && current.revision === undefined) {
     const command = document.createElement("code");
     const filename = sourcePath().replaceAll("'", "'\\''");
@@ -291,7 +321,6 @@ function highlightAction(event) {
 flow.addEventListener("click", highlightAction);
 flow.addEventListener("keydown", highlightAction);
 openSource();
-loadGrammar();
 // Studio can also serve a project directory without the bundled example.
 const examples = document.querySelector(".examples");
 const overview = new URL(examples.querySelector("a").href);

@@ -150,7 +150,8 @@ DEFINITION = re.compile(rf"(type|function): +({IDENTIFIER})")
 ENTRY = re.compile(rf"({IDENTIFIER}):(?: +(.+))?")
 DESCRIPTION = re.compile(r"(?:a|an) (\S(?:.*\S)?) is,")
 LINK = re.compile(r"\[([^\[\]]*)\]\(([^()]*)\)")
-SPE_PATH = re.compile(r"(?!/)[^\\:?#\x00-\x1f]+\.spe")
+RELATIVE_PATH = r"(?!/)[^\\:?#\x00-\x1f]+"
+SPE_PATH = re.compile(RELATIVE_PATH + r"\.spe")
 PRIMITIVES = {"string", "number", "integer", "object", "array", "boolean", "null"}
 ALIASES = {"str": "string", "Number": "number", "dict": "object", "list": "array",
            "bool": "boolean", "None": "null"}
@@ -299,12 +300,13 @@ def read_description(lines: list[str], header: int) -> tuple[str, int]:
     return "\n".join(raw[4:].rstrip() for raw in lines[start:end]).rstrip("\n"), end
 
 
-def project_path(directory: Path, filename: str) -> Path:
-    if not SPE_PATH.fullmatch(filename):
-        raise ValueError("Expected a relative .spe path")
+def project_path(directory: Path, filename: str, extensions=(".spe",)) -> Path:
+    suffix = Path(filename).suffix
+    if suffix not in extensions or not re.fullmatch(RELATIVE_PATH, filename):
+        raise ValueError(f"Expected a relative {' or '.join(extensions)} path")
     path = (directory / filename).resolve()
-    if not path.is_relative_to(directory) or path.suffix != ".spe":
-        raise PermissionError("Expected a .spe file inside the source directory.")
+    if not path.is_relative_to(directory) or path.suffix != suffix:
+        raise PermissionError("Expected a source file inside the source directory.")
     return path
 
 
