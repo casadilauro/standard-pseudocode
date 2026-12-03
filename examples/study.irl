@@ -1,0 +1,116 @@
+import types
+import stages
+import replication
+import figures
+import manuscript
+
+function conduct_study(types.ResearchProposal proposal, number run_seed, types.RunSettings settings) -> types.ReviewedManuscript | types.UnmetStageObjective:
+  deadline = stages.clock_seconds() + settings.study_runtime_limit_in_seconds
+  tree = initialize_study_tree(proposal, run_seed)
+  root = tree.root
+  allocations = dict()
+  for allocation in settings.stage_allocations:
+    allocations[allocation.stage.name] = allocation
+  remaining_stages = []
+  for name in ["preliminary investigation", "hyperparameter tuning", "research agenda execution", "ablation studies"]:
+    remaining_stages.append(allocations[name].stage)
+  stage_records = []
+  while len(remaining_stages) > 0:
+    stage = remaining_stages.pop(0)
+    node_limit = allocations[stage.name].node_limit
+    time_left = max(0, deadline - stages.clock_seconds())
+    outcome = search_stage_tree(stage, root, proposal, node_limit, time_left, settings.search_settings, settings.node_runtime_limit_in_seconds)
+    if isinstance(outcome, types.UnmetStageObjective):
+      return outcome
+    selected = select_stage_experiment(stage.objective, outcome.qualifying_experiments)
+    checkpoint = checkpoint_stage(stage, selected, outcome.log)
+    replicate_results = replicate_stage_experiment(checkpoint.selected_experiment, settings.replication_seeds)
+    stage_records.append(types.StageRecord(checkpoint.log, replicate_results))
+    root = seed_next_stage(checkpoint.selected_experiment, remaining_stages)
+  summaries = summarize_experiments(stage_records)
+  final_figures = produce_paper_figures(proposal, summaries)
+  paper = write_and_reflect_on_manuscript(proposal, summaries, final_figures, settings.bibliography, settings.submission_format, settings.reflection_rounds)
+  review = review_finished_manuscript(paper)
+  return types.ReviewedManuscript(paper, review)
+
+function initialize_study_tree(types.ResearchProposal proposal, number run_seed) -> types.ExperimentTree:
+  // Seed the host random choices used for debug draws and parent selection.
+  seed(run_seed)
+  root = types.ExperimentNode("root", [])
+  return types.ExperimentTree(proposal, root, [root])
+
+function search_stage_tree(types.Stage stage, types.ExperimentNode root, types.ResearchProposal proposal, number node_allocation, number remaining_study_time_in_seconds, types.SearchSettings search_settings, number node_runtime_limit_in_seconds) -> types.QualifyingStageResult | types.UnmetStageObjective:
+  result = stages.search_stage(stage, root, proposal, node_allocation, remaining_study_time_in_seconds, search_settings, node_runtime_limit_in_seconds)
+  !! Save result.state with the stage artifacts, including the rooted tree, parent links, attempted conditions and experiment log.
+  return result.outcome
+
+function select_stage_experiment(string stage_objective, array[types.ExperimentNode] qualifying_experiments) -> types.ExperimentNode:
+  /* Select the experiment that best addresses this stage objective: {{ stage_objective }}. Compare the candidates using their measured performance, training dynamics and plots. Consider results across datasets. Compare validation losses only where the objectives and training settings make them comparable. Return the identifier of the selected experiment.
+
+  Candidates:
+  {{ candidates }} */
+  candidates = dict()
+  for node in qualifying_experiments:
+    // Each run includes performance metrics, training curve paths and figures.
+    candidates[node.identifier] = node
+  !! Send the selection prompt rendered with stage_objective and candidates and the supporting evidence to the LLM evaluator.
+  selected_identifier = mock(string)
+  return candidates[selected_identifier]
+
+function checkpoint_stage(types.Stage completed_stage, types.ExperimentNode selected_experiment, types.StageLog log) -> types.StageCheckpoint:
+  checkpoint = types.StageCheckpoint(selected_experiment, log)
+  !! Save checkpoint under completed_stage, keeping the selected node alongside its stage log.
+  return checkpoint
+
+function replicate_stage_experiment(types.ExperimentNode selected_experiment, array[number] replication_seeds) -> types.ReplicationResults:
+  return replication.replicate_experiment(selected_experiment, replication_seeds)
+
+function seed_next_stage(types.ExperimentNode selected_experiment, array[types.Stage] remaining_stages) -> types.ExperimentNode | null:
+  if len(remaining_stages) > 0:
+    return selected_experiment
+  return null
+
+function summarize_experiments(array[types.StageRecord] stage_records) -> types.StudySummaries:
+  /* Summarize the {{ group_name }} experiments. Explain which methods were compared, how their outcomes differed and which findings address the research question. Report measured values and available means and standard deviations. Identify the plots that illustrate those findings and describe what each shows. Return a JSON summary.
+
+  Experiment records:
+  {{ experiment_records }} */
+  group_names = ["baseline", "research", "ablation"]
+  stage_names = [["preliminary investigation", "hyperparameter tuning"], ["research agenda execution"], ["ablation studies"]]
+  summaries = []
+  for index in range(len(group_names)):
+    group_name = group_names[index]
+    experiment_records = []
+    for record in stage_records:
+      if stage_names[index].count(record.log.stage.name) > 0:
+        experiment_records.append(record)
+    !! Send the summary agent the prompt rendered with group_name and experiment_records, including logs and replication statistics. Read its JSON summary.
+    summary = mock(types.ExperimentSummary)
+    summary.experiment_code = []
+    summary.plotting_code = []
+    summary.data_paths = []
+    for record in experiment_records:
+      evidence = record.log.nodes + record.replication_results.replication_nodes + [record.replication_results.aggregation_node]
+      for node in evidence:
+        for run in node.runs:
+          if run.experiment_script != "":
+            summary.experiment_code.append(run.experiment_script)
+          if run.plotting_script != "":
+            summary.plotting_code.append(run.plotting_script)
+          summary.data_paths.extend(run.data_paths)
+    summaries.append(summary)
+  return types.StudySummaries(summaries[0], summaries[1], summaries[2])
+
+function produce_paper_figures(types.ResearchProposal proposal, types.StudySummaries summaries) -> types.FinalFigures:
+  return figures.produce_final_figures(proposal, summaries)
+
+function write_and_reflect_on_manuscript(types.ResearchProposal proposal, types.StudySummaries summaries, types.FinalFigures final_figures, string bibliography, types.SubmissionFormat submission_format, number reflection_rounds) -> types.Manuscript:
+  return manuscript.write_manuscript(proposal, summaries, final_figures, bibliography, submission_format, reflection_rounds)
+
+function review_finished_manuscript(types.Manuscript paper) -> string:
+  /* Review the following scientific manuscript. Summarize its contribution, assess whether its experiments support its claims, and explain its strengths and weaknesses.
+
+  Manuscript:
+  {{ manuscript }} */
+  !! Send the paper review prompt rendered with the finished manuscript to the LLM paper reviewer.
+  return mock(string)

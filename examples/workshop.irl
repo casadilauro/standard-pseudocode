@@ -1,0 +1,107 @@
+import types
+import ideas
+import study
+
+struct WorkshopBatches:
+  array[types.ResearchProposal] core_ideas
+  array[types.ResearchProposal] applied_ideas
+
+struct ExternalReviewOutcome:
+  types.WorkshopSubmission submission
+  array[string] reviews
+  array[number] scores
+  string decision
+  bool reaches_acceptance_threshold
+
+struct ResearcherAssessment:
+  types.WorkshopSubmission submission
+  string assessment
+
+struct WorkshopEvaluation:
+  array[ExternalReviewOutcome] external_review_outcomes
+  array[ResearcherAssessment] researcher_assessments
+
+function workshop_evaluation(string workshop_theme, array[types.ArchivedProposal] archive, types.RunSettings settings) -> WorkshopEvaluation | null:
+  arrange_workshop_protocol(workshop_theme, settings.submission_format)
+  batches = generate_workshop_batches(workshop_theme, archive, settings.reflection_rounds)
+  if batches == null:
+    return null
+  selected = select_workshop_ideas(workshop_theme, batches.core_ideas, batches.applied_ideas)
+  submissions = []
+  for proposal in selected:
+    submission = select_workshop_manuscript(proposal, settings)
+    if submission == null:
+      return null
+    submissions.append(submission)
+  outcomes = collect_workshop_decisions(submissions)
+  assessments = assess_submitted_studies(submissions)
+  return WorkshopEvaluation(outcomes, assessments)
+
+function arrange_workshop_protocol(string workshop_theme, types.SubmissionFormat submission_format):
+  !! Obtain ethics approval to submit AI-generated manuscripts to the workshop.
+  !! Agree with the workshop organizers and ICLR leadership on blind review and withdrawal before publication.
+  !! Arrange advance notice and an opt-out for reviewers. Keep individual AI-generated submissions concealed throughout peer review.
+
+function generate_workshop_batches(string workshop_theme, array[types.ArchivedProposal] archive, number reflection_rounds) -> WorkshopBatches | null:
+  core_topic = workshop_theme + "\nPropose core machine learning ideas for the workshop on negative and unexpected results."
+  core_ideas = []
+  // The workshop used about twenty proposals per batch.
+  for slot in range(20):
+    proposal = ideas.generate_idea(core_topic, archive, reflection_rounds)
+    if proposal == null:
+      return null
+    core_ideas.append(proposal)
+  applied_topic = workshop_theme + "\nEmphasize applications of deep learning in real-world domains."
+  applied_ideas = []
+  for slot in range(20):
+    proposal = ideas.generate_idea(applied_topic, archive, reflection_rounds)
+    if proposal == null:
+      return null
+    applied_ideas.append(proposal)
+  return WorkshopBatches(core_ideas, applied_ideas)
+
+function select_workshop_ideas(string workshop_theme, array[types.ResearchProposal] core_ideas, array[types.ResearchProposal] applied_ideas) -> array[types.ResearchProposal]:
+  !! Researchers compare both batches for fit with workshop_theme and potential interest, and choose three distinct directions.
+  !! Record their indices for two different core proposals and one applied proposal, keeping the ideas as generated.
+  first_core = mock(int)
+  second_core = mock(int)
+  applied = mock(int)
+  return [core_ideas[first_core], core_ideas[second_core], applied_ideas[applied]]
+
+function select_workshop_manuscript(types.ResearchProposal proposal, types.RunSettings settings) -> types.WorkshopSubmission | null:
+  // Each whole-study run uses the workshop's four-page submission format and bibliography from settings.
+  complete = []
+  for seed in settings.study_seeds:
+    outcome = study.conduct_study(proposal, seed, settings)
+    if isinstance(outcome, types.ReviewedManuscript):
+      manuscript = outcome.manuscript
+      if manuscript.latex_source != "" and manuscript.compiled_paper_path != "":
+        complete.append(types.WorkshopSubmission(proposal, seed, manuscript))
+  if len(complete) == 0:
+    return null
+  !! Researchers compare these complete manuscripts for coherence and scientific quality. Keep their chosen manuscript as generated.
+  selected_index = mock(int)
+  return complete[selected_index]
+
+function collect_workshop_decisions(array[types.WorkshopSubmission] submissions) -> array[ExternalReviewOutcome]:
+  !! Enter the three submissions in regular blind peer review. Give reviewers the agreed advance notice and opt-out.
+  outcomes = []
+  for submission in submissions:
+    !! Collect the external reviews, scores, workshop decision and whether this submission reached the acceptance threshold.
+    outcome = mock(ExternalReviewOutcome)
+    outcome.submission = submission
+    outcomes.append(outcome)
+    if outcome.reaches_acceptance_threshold:
+      !! Withdraw this manuscript before publication under the agreed protocol.
+  return outcomes
+
+function assess_submitted_studies(array[types.WorkshopSubmission] submissions) -> array[ResearcherAssessment]:
+  assessments = []
+  for submission in submissions:
+    manuscript = submission.manuscript
+    !! Retrieve the experiment code from the run identified by submission.proposal and submission.study_seed.
+    experiment_code = mock(array[string])
+    !! Researchers inspect the manuscript and experiment_code for methodological soundness, measured support for the claims, novelty and clarity.
+    assessment = mock(string)
+    assessments.append(ResearcherAssessment(submission, assessment))
+  return assessments

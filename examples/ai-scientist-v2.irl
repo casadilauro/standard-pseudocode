@@ -1,0 +1,13 @@
+import types
+import ideas
+import study
+import workshop
+
+// For a workshop run, topic is the workshop theme and settings carries the whole-study seeds.
+procedure main(bool workshop_protocol, string topic, array[types.ArchivedProposal] archive, types.RunSettings settings) -> workshop.WorkshopEvaluation | types.ReviewedManuscript | types.UnmetStageObjective | null:
+  if workshop_protocol:
+    return workshop.workshop_evaluation(topic, archive, settings)
+  proposal = ideas.generate_idea(topic, archive, settings.reflection_rounds)
+  if proposal == null:
+    return null
+  return study.conduct_study(proposal, settings.run_seed, settings)

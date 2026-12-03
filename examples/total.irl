@@ -1,0 +1,20 @@
+// Calculate the sum of the positive measurements.
+struct Batch:
+  array[number] values
+
+function load_batch() -> Batch:
+  !! Read the measurements from the instrument.
+  batch = mock(Batch)
+  return batch
+
+function positive(number value) -> number:
+  if value > 0:
+    return value
+  else:
+    return 0
+
+procedure main(Batch batch) -> number:
+  number total = 0
+  for value in batch.values:
+    total = total + positive(value)
+  return total

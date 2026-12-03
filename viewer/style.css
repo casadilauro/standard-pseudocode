@@ -31,6 +31,7 @@ section { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .heading { justify-content: space-between; padding: 18px 30px; border-bottom: 1px solid var(--line); }
 h2 { font-size: 16px; font-weight: 600; }
 .views { flex-wrap: wrap; gap: 8px; }
+#routine-choice { padding: 6px 30px; border-bottom: 1px solid var(--line); font-size: 13px; }
 #views { display: flex; gap: 2px; margin: 0; padding: 2px; border: 1px solid var(--line); border-radius: 6px; }
 #views label { position: relative; padding: 2px 10px; border-radius: 4px; font-size: 13px; cursor: pointer; }
 #views input { position: absolute; opacity: 0; }
@@ -75,6 +76,7 @@ ul { padding-left: 19px; font-size: 14px; }
 #flow .routine-link text { fill: #265e78; text-decoration: underline; }
 #flow .routine-link:focus-visible rect { stroke: #265e78; stroke-width: 3; }
 #givens { list-style: none; padding: 0; }
+#givens .todo { color: #ad2535; font-weight: 600; }
 #givens li { overflow-wrap: anywhere; white-space: pre-wrap; padding-block: 4px; }
 #givens li + li { border-top: 1px solid var(--line); }
 #givens summary { font-weight: 600; }
@@ -96,6 +98,11 @@ ul { padding-left: 19px; font-size: 14px; }
 .procedures button { flex: none; width: 24px; padding: 4px 0; color: inherit; background: transparent; border: 0; cursor: pointer; }
 .procedures button[hidden] + a { margin-left: 24px; }
 .procedures a:hover, .procedures button:hover { background: #e5eae2; }
+#file-tree summary, #file-tree a { padding: 4px 8px; border-radius: 5px; }
+#file-tree summary { cursor: pointer; font-weight: 600; }
+#file-tree summary:hover, #file-tree summary:focus-visible { background: #e5eae2; }
+#file-tree a { display: block; }
+#file-tree a[aria-current="page"] { background: #dee6db; }
 #flow [data-action-line] { cursor: pointer; }
 .extension { overflow-wrap: anywhere; }
 @media (max-width: 850px) {

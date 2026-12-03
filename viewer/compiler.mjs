@@ -4,9 +4,9 @@ export function lowerControlFlow(body) {
   const end = {id: 0};
   const nodes = new Map([[0, {id: 0, type: "Return", text: "return", lane: 0, edges: []}]]);
   const loopExits = new Map();
-  function endOf(statements) {
-    const line = statements.at(-1).line;
-    return nodes.get(line)?.block?.end ?? line;
+  function endOf(statements, header) {
+    const last = statements.at(-1);
+    return last?.condition_line ?? nodes.get(last?.line)?.block?.end ?? last?.line ?? header;
   }
 
   function decision(id, lane, text, test, yes, no) {
@@ -30,6 +30,12 @@ export function lowerControlFlow(body) {
         continue;
       }
       const id = node.line;
+      if (node.type === "DoWhile") {
+        const first = block(node.body, {id: node.condition_line}, lane);
+        condition({line: node.condition_line, condition: node.condition}, lane, "while", first, next);
+        next = first;
+        continue;
+      }
       if (node.type === "While" || node.type === "ForEach") {
         loopExits.set(id, next);
         const yes = block(node.body, {id}, lane);
@@ -38,22 +44,32 @@ export function lowerControlFlow(body) {
         } else {
           condition(node, lane, "if", yes, next);
         }
-        const end = endOf(node.body);
+        const end = endOf(node.body, id);
         nodes.get(id).block = {kind: "loop", end, after: next.id};
-      } else if (node.type === "If") {
-        const yes = block(node.body, next, lane + 1);
-        let no = node.otherwise ? block(node.otherwise.body, next, lane + 1) : next;
-        for (const branch of [...(node.or_branches ?? [])].reverse()) {
-          const matched = block(branch.body, next, lane + 1);
-          condition(branch, lane, "or if", matched, no);
-          no = {id: branch.line};
+      } else if (node.type === "If" || node.type === "Switch") {
+        const cases = node.type === "Switch";
+        const clauses = cases ? node.cases : [node, ...(node.or_branches ?? [])];
+        const arms = [];
+        let no = next;
+        if (node.otherwise) {
+          const fallback = node.otherwise;
+          no = block(fallback.body, next, lane + 1);
+          arms.push({start: fallback.line ?? fallback.body[0].line, end: endOf(fallback.body, fallback.line)});
         }
-        condition(node, lane, "if", yes, no);
-        const clauses = [node, ...(node.or_branches ?? [])];
-        if (node.otherwise) clauses.push(node.otherwise);
-        const arms = clauses.map(clause => ({
-          start: clause.line ?? clause.body[0].line, end: endOf(clause.body),
-        }));
+        for (let j = clauses.length - 1; j >= 0; j--) {
+          const clause = clauses[j];
+          const line = j === 0 ? id : clause.line;
+          const yes = block(clause.body, next, lane + 1);
+          if (cases) {
+            decision(line, lane, `switch ${node.expression} · case ${clause.condition}`,
+              {kind: "case", switchLine: id, selector: node.expression, value: clause.condition}, yes, no);
+          } else {
+            condition(clause, lane, j === 0 ? "if" : "or if", yes, no);
+          }
+          arms.push({start: line, end: endOf(clause.body, clause.line)});
+          no = {id: line};
+        }
+        arms.reverse();
         const end = arms.at(-1).end;
         nodes.get(id).block = {kind: "if", end, after: next.id, arms};
       } else if (node.type === "Return") {

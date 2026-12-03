@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 import re
+from typing import TypeVar
 
 
 @dataclass(frozen=True)
@@ -150,7 +151,8 @@ DEFINITION = re.compile(rf"(type|function): +({IDENTIFIER})")
 ENTRY = re.compile(rf"({IDENTIFIER}):(?: +(.+))?")
 DESCRIPTION = re.compile(r"(?:a|an) (\S(?:.*\S)?) is,")
 LINK = re.compile(r"\[([^\[\]]*)\]\(([^()]*)\)")
-SPE_PATH = re.compile(r"(?!/)[^\\:?#\x00-\x1f]+\.spe")
+RELATIVE_PATH = r"(?!/)[^\\:?#\x00-\x1f]+"
+SPE_PATH = re.compile(RELATIVE_PATH + r"\.spe")
 PRIMITIVES = {"string", "number", "integer", "object", "array", "boolean", "null"}
 ALIASES = {"str": "string", "Number": "number", "dict": "object", "list": "array",
            "bool": "boolean", "None": "null"}
@@ -299,12 +301,13 @@ def read_description(lines: list[str], header: int) -> tuple[str, int]:
     return "\n".join(raw[4:].rstrip() for raw in lines[start:end]).rstrip("\n"), end
 
 
-def project_path(directory: Path, filename: str) -> Path:
-    if not SPE_PATH.fullmatch(filename):
-        raise ValueError("Expected a relative .spe path")
+def project_path(directory: Path, filename: str, extensions=(".spe",)) -> Path:
+    suffix = Path(filename).suffix
+    if suffix not in extensions or not re.fullmatch(RELATIVE_PATH, filename):
+        raise ValueError(f"Expected a relative {' or '.join(extensions)} path")
     path = (directory / filename).resolve()
-    if not path.is_relative_to(directory) or path.suffix != ".spe":
-        raise PermissionError("Expected a .spe file inside the source directory.")
+    if not path.is_relative_to(directory) or path.suffix != suffix:
+        raise PermissionError("Expected a source file inside the source directory.")
     return path
 
 
@@ -331,10 +334,19 @@ def parse(source: str, *, base_dir: Path | str = ".") -> Document:
 
 def parse_modules(source: str, *, base_dir: Path | str) -> tuple[Document, dict[str, Document]]:
     """Parse a document and the sibling modules reachable through its imports."""
-    cache: dict[str, Document] = {}
-    visiting: list[str] = []
+    return resolve_modules(source, base_dir, ".spe", _parse)
 
-    def load(module: Import) -> Document:
+
+Module = TypeVar("Module", bound=Document)
+
+
+def resolve_modules(source: str, base_dir: Path | str, suffix: str,
+                    parser: Callable[[str, Callable[[Import], Module]], Module],
+                    module_name: str | None = None) -> tuple[Module, dict[str, Module]]:
+    cache: dict[str, Module] = {}
+    visiting = [module_name] if module_name is not None else []
+
+    def load(module: Import) -> Module:
         name = module.name
         if name in cache:
             return cache[name]
@@ -343,17 +355,17 @@ def parse_modules(source: str, *, base_dir: Path | str) -> tuple[Document, dict[
             raise ParseError(module.line, 1, f"Circular import: {chain}.")
         visiting.append(name)
         try:
-            path = project_path(Path(base_dir).resolve(), name + ".spe")
-            cache[name] = _parse(read_source(path).decode("utf-8"), load)
+            path = project_path(Path(base_dir).resolve(), name + suffix, (suffix,))
+            cache[name] = parser(read_source(path).decode("utf-8"), load)
         except ParseError as error:
-            raise ParseError(module.line, 1, f"{name}.spe:{error.line}:{error.column}: {error}") from error
+            raise ParseError(module.line, 1, f"{name}{suffix}:{error.line}:{error.column}: {error}") from error
         except (OSError, UnicodeError, OverflowError, RuntimeError) as error:
-            raise ParseError(module.line, 1, f"Cannot import {name}.spe: {error}") from error
+            raise ParseError(module.line, 1, f"Cannot import {name}{suffix}: {error}") from error
         finally:
             visiting.pop()
         return cache[name]
 
-    return _parse(source, load), cache
+    return parser(source, load), cache
 
 
 def _parse(source: str, load: Callable[[Import], Document]) -> Document:

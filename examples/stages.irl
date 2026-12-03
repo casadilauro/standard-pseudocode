@@ -1,0 +1,149 @@
+import types
+import nodes
+
+// Each child has the same index in the tree, parent index and debug depth arrays.
+struct StageState:
+  types.ExperimentTree tree
+  types.StageLog log
+  array[int] parent_indices
+  array[int] debug_depths
+  array[string] tried_conditions
+  string refinement_advice
+
+struct StageSearchResult:
+  StageState state
+  types.QualifyingStageResult | types.UnmetStageObjective outcome
+
+function clock_seconds() -> number:
+  !! Read the host's monotonic clock in seconds.
+  return mock(number)
+
+function search_stage(types.Stage stage, types.ExperimentNode root, types.ResearchProposal proposal, number node_allocation, number remaining_study_time_in_seconds, types.SearchSettings search_settings, number node_runtime_limit_in_seconds) -> StageSearchResult:
+  deadline = clock_seconds() + remaining_study_time_in_seconds
+  tree = types.ExperimentTree(proposal, root, [root])
+  state = StageState(tree, types.StageLog(stage, [root]), [-1], [0], [], "")
+  remaining_slots = node_allocation
+  time_left = deadline - clock_seconds()
+  can_plan = true
+  while can_plan and remaining_slots > 0 and time_left > 0:
+    batch = plan_stage_batch(stage, state, remaining_slots, search_settings)
+    time_left = deadline - clock_seconds()
+    if len(batch) == 0 or time_left <= 0:
+      can_plan = false
+    else:
+      state = evaluate_stage_batch(batch, state, min(node_runtime_limit_in_seconds, time_left))
+      remaining_slots = remaining_slots - len(batch)
+      if stage.name == "preliminary investigation" or stage.name == "hyperparameter tuning":
+        candidates = qualifying_candidates(stage, state)
+        if len(candidates) > 0:
+          return StageSearchResult(state, types.QualifyingStageResult(state.log, candidates))
+      else if stage.name == "research agenda execution":
+        !! Assess from the logged runtimes whether the runs finished much earlier than the time allotted.
+        finished_early = mock(bool)
+        if finished_early:
+          !! Suggest more complex experiments for subsequent refinements of this stage's objective.
+          state.refinement_advice = mock(string)
+    time_left = deadline - clock_seconds()
+  if stage.name == "research agenda execution" or stage.name == "ablation studies":
+    if remaining_slots <= 0 or time_left <= 0:
+      candidates = qualifying_candidates(stage, state)
+      if len(candidates) > 0:
+        return StageSearchResult(state, types.QualifyingStageResult(state.log, candidates))
+  return StageSearchResult(state, types.UnmetStageObjective(state.log, stage.objective))
+
+function qualifying_candidates(types.Stage stage, StageState state) -> array[types.ExperimentNode]:
+  candidates = []
+  // The root was inherited or is empty. Only this stage's children count as experiments.
+  for index in range(1, len(state.tree.nodes)):
+    node = state.tree.nodes[index]
+    if node.runs[0].status == "non-buggy":
+      if stage.name == "preliminary investigation":
+        !! Inspect this node's run for a working prototype for the proposal.
+        qualifies = mock(bool)
+      else if stage.name == "hyperparameter tuning":
+        !! Inspect this baseline's training curves and stage evidence for convergence and successful runs on at least two datasets.
+        qualifies = mock(bool)
+      else:
+        !! Determine whether the node's experiment addresses stage.objective for this proposal.
+        qualifies = mock(bool)
+      if qualifies:
+        candidates.append(node)
+  return candidates
+
+function plan_stage_batch(types.Stage stage, StageState state, number remaining_slots, types.SearchSettings search_settings) -> array[types.QueuedExperiment]:
+  debug_parents = []
+  non_buggy = []
+  for index in range(len(state.tree.nodes)):
+    parent = state.tree.nodes[index]
+    if len(parent.runs) > 0:
+      if parent.runs[0].status == "buggy" and state.debug_depths[index] < search_settings.maximum_debug_depth:
+        debug_parents.append(parent)
+      else if parent.runs[0].status == "non-buggy":
+        non_buggy.append(parent)
+  batch = []
+  for slot in range(min(search_settings.parallel_batch_size, remaining_slots)):
+    if stage.name == "preliminary investigation" and len(state.tree.nodes) == 1:
+      !! Generate an independent minimal baseline plan from state.tree.proposal at the empty root.
+      task = mock(string)
+      batch.append(types.QueuedExperiment(state.tree.root, task))
+    else if len(debug_parents) > 0 and random() < search_settings.debug_probability:
+      parent = choice(debug_parents)
+      !! Specify a debug child using the selected parent's error trace or figure critique.
+      task = mock(string)
+      batch.append(types.QueuedExperiment(parent, task))
+    else:
+      if stage.name == "hyperparameter tuning" or stage.name == "ablation studies":
+        parent = state.tree.root
+      else if len(non_buggy) > 0:
+        !! Have the evaluator select the most promising member of non_buggy by its metrics, training dynamics and plots. Use the selected index.
+        parent_index = mock(int)
+        parent = non_buggy[parent_index]
+      else:
+        return batch
+      variant = choose_stage_variant(stage, parent, state)
+      if variant is null:
+        return batch
+      batch.append(variant)
+  return batch
+
+function choose_stage_variant(types.Stage stage, types.ExperimentNode parent, StageState state) -> types.QueuedExperiment | null:
+  if stage.name == "hyperparameter tuning":
+    !! Propose baseline hyperparameter configurations, taking the previously tried conditions into account.
+    choices = mock(array[string])
+    task = "Tune the baseline with "
+  else if stage.name == "ablation studies":
+    !! Propose components or assumptions to ablate, taking the previously tried conditions into account.
+    choices = mock(array[string])
+    task = "Compare the parent experiment with this ablation: "
+  else:
+    !! Use the parent's results, stage.objective and any state.refinement_advice to specify a refinement.
+    return types.QueuedExperiment(parent, mock(string))
+  for condition in choices:
+    if state.tried_conditions.count(condition) == 0:
+      state.tried_conditions.append(condition)
+      return types.QueuedExperiment(parent, task + condition)
+  return null
+
+function evaluate_queued(types.QueuedExperiment queued, number runtime_limit_in_seconds) -> types.ExperimentNode:
+  return nodes.evaluate_node(queued.parent, queued.child_experiment_task, runtime_limit_in_seconds)
+
+function evaluate_stage_batch(array[types.QueuedExperiment] batch, StageState state, number runtime_limit_in_seconds) -> StageState:
+  // Submit every child to the host's worker pool, then join the whole batch before updating the tree.
+  pool = ThreadPoolExecutor(len(batch))
+  jobs = []
+  for queued in batch:
+    jobs.append(pool.submit(evaluate_queued, queued, runtime_limit_in_seconds))
+  pool.shutdown(true)
+  for index in range(len(batch)):
+    parent = batch[index].parent
+    child = jobs[index].result()
+    parent_index = state.tree.nodes.index(parent)
+    state.tree.nodes.append(child)
+    state.parent_indices.append(parent_index)
+    if len(parent.runs) > 0 and parent.runs[0].status == "buggy":
+      state.debug_depths.append(state.debug_depths[parent_index] + 1)
+    else:
+      state.debug_depths.append(0)
+    // The child's run carries its execution/plotting/review outcome and elapsed runtime.
+    state.log.nodes.append(child)
+  return state

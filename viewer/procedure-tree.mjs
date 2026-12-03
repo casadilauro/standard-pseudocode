@@ -15,16 +15,26 @@ export function follow(trail, path) {
   return ancestor < 0 ? [...trail, path] : trail.slice(0, ancestor + 1);
 }
 
-export function pageHref(trail) {
+export function pageHref(trail, routine) {
   const query = new URLSearchParams();
   if (trail.at(-1)) query.set("file", trail.at(-1));
   for (const path of trail.slice(0, -1)) query.append("parent", path);
+  if (routine !== undefined) query.set("routine", routine);
   return "?" + query;
+}
+
+export function targetHref(trail, target) {
+  const [file, routine] = target.split("#");
+  const current = trail.at(-1);
+  const path = file ? relativePath(current, file) : current;
+  return pageHref(current.endsWith(".irl") ? [path] : follow(trail, path), routine);
 }
 
 export function readTrail(search) {
   const query = new URLSearchParams(search);
-  return [...query.getAll("parent"), query.get("file") || ""].reduce(
+  const file = query.get("file") || "";
+  if (file.endsWith(".irl")) return [relativePath("", file)];
+  return [...query.getAll("parent"), file].reduce(
     (trail, path) => follow(trail, relativePath("", path)), []);
 }
 
