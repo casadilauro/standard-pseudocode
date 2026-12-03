@@ -6,8 +6,73 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 
-from spe import (Action, Document as SpeDocument, Field, ForEach, Function, IDENTIFIER, If, Import,
-                 Or, Otherwise, ParseError, Record, Return, While, read_source, resolve_modules)
+
+@dataclass(frozen=True)
+class Import:
+    name: str
+    line: int
+
+
+@dataclass(frozen=True)
+class Field:
+    name: str
+    annotation: str
+    line: int
+
+
+@dataclass(frozen=True)
+class Record:
+    name: str
+    fields: tuple[Field, ...]
+    line: int
+
+
+@dataclass(frozen=True)
+class Action:
+    text: str
+    line: int
+
+
+@dataclass(frozen=True)
+class Return:
+    line: int
+    result: str | None = None
+
+
+@dataclass(frozen=True)
+class Otherwise:
+    line: int
+    body: tuple[Statement, ...]
+
+
+@dataclass(frozen=True)
+class Or:
+    condition: str
+    line: int
+    body: tuple[Statement, ...]
+
+
+@dataclass(frozen=True)
+class If:
+    condition: str
+    line: int
+    body: tuple[Statement, ...]
+    otherwise: Otherwise | None = None
+    or_branches: tuple[Or, ...] = ()
+
+
+@dataclass(frozen=True)
+class While:
+    condition: str
+    line: int
+    body: tuple[Statement, ...]
+
+
+@dataclass(frozen=True)
+class ForEach:
+    item: str
+    line: int
+    body: tuple[Statement, ...]
 
 
 @dataclass(frozen=True)
@@ -27,15 +92,13 @@ class RoutineRef:
 
 
 @dataclass(frozen=True)
-class Document(SpeDocument):
-    todos: tuple[Todo, ...] = ()
-    routine_refs: tuple[RoutineRef, ...] = ()
-
-
-@dataclass(frozen=True)
-class Routine(Function):
+class Routine:
+    name: str
+    parameters: tuple[Field, ...]
+    returns: tuple[Field, ...]
+    line: int
     kind: str
-    body: tuple
+    body: tuple[Statement, ...]
 
 
 @dataclass(frozen=True)
@@ -49,11 +112,34 @@ class Switch:
 @dataclass(frozen=True)
 class DoWhile:
     line: int
-    body: tuple
+    body: tuple[Statement, ...]
     condition: str
     condition_line: int
 
 
+Statement = Action | If | While | ForEach | Return | Switch | DoWhile
+
+
+@dataclass(frozen=True)
+class Document:
+    body: tuple[Statement, ...]
+    records: tuple[Record, ...]
+    functions: tuple[Routine, ...]
+    imports: tuple[Import, ...]
+    todos: tuple[Todo, ...]
+    routine_refs: tuple[RoutineRef, ...]
+
+
+class ParseError(ValueError):
+    def __init__(self, line: int, column: int, message: str):
+        self.line = line
+        self.column = column
+        super().__init__(message)
+
+
+IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
+RELATIVE_PATH = r"(?!/)[^\\:?#\x00-\x1f]+"
+SOURCE_LIMIT = 1_048_576
 STRING = r'"(?:\\.|[^"\\\n])*"' + "|" + r"'(?:\\.|[^'\\\n])*'"
 NUMBER = r"(?:[0-9]+(?:\.[0-9]+)?)(?:[eE][+-]?[0-9]+)?"
 TODO = r"!![^\n]*"
@@ -431,7 +517,7 @@ class Parser:
                     raise ParseError(ref.line, line.indent + 1,
                                      f"{fn.name} expects {expected} {unit}, got {ref.arity}.")
                 references.append(ref)
-        return Document((), tuple(body), tuple(records), tuple(routines), imports=tuple(imports),
+        return Document(tuple(body), tuple(records), tuple(routines), imports=tuple(imports),
                         todos=tuple(self.todos), routine_refs=tuple(references))
 
 
@@ -444,9 +530,50 @@ def _parse(source, load) -> Document:
         raise ParseError(line, 1, "IRL nesting is too deep.") from None
 
 
+def project_path(directory: Path, filename: str) -> Path:
+    suffix = Path(filename).suffix
+    if suffix != ".irl" or not re.fullmatch(RELATIVE_PATH, filename):
+        raise ValueError("Expected a relative .irl path")
+    path = (directory / filename).resolve()
+    if not path.is_relative_to(directory) or path.suffix != suffix:
+        raise PermissionError("Expected a source file inside the source directory.")
+    return path
+
+
+def read_source(path: Path) -> bytes:
+    if not path.is_file():
+        raise FileNotFoundError(path.name)
+    with path.open("rb") as stream:
+        data = stream.read(SOURCE_LIMIT + 1)
+    if len(data) > SOURCE_LIMIT:
+        raise OverflowError("Source exceeds 1 MiB.")
+    return data
+
+
 def parse(source: str, *, base_dir: Path | str = ".", module_name: str | None = None) -> Document:
-    document, _ = resolve_modules(source, base_dir, ".irl", _parse, module_name)
-    return document
+    cache: dict[str, Document] = {}
+    visiting = [module_name] if module_name is not None else []
+
+    def load(module: Import) -> Document:
+        name = module.name
+        if name in cache:
+            return cache[name]
+        if name in visiting:
+            chain = " → ".join([*visiting, name])
+            raise ParseError(module.line, 1, f"Circular import: {chain}.")
+        visiting.append(name)
+        try:
+            path = project_path(Path(base_dir).resolve(), name + ".irl")
+            cache[name] = _parse(read_source(path).decode("utf-8"), load)
+        except ParseError as error:
+            raise ParseError(module.line, 1, f"{name}.irl:{error.line}:{error.column}: {error}") from error
+        except (OSError, UnicodeError, OverflowError, RuntimeError) as error:
+            raise ParseError(module.line, 1, f"Cannot import {name}.irl: {error}") from error
+        finally:
+            visiting.pop()
+        return cache[name]
+
+    return _parse(source, load)
 
 
 def parse_file(path: Path | str) -> Document:

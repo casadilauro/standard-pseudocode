@@ -1,4 +1,26 @@
-import {pageHref} from "./procedure-tree.mjs";
+// Keep unresolved leading ".." segments so the server can reject paths outside the project.
+export function relativePath(parent, target) {
+  const segments = parent.split("/").slice(0, -1);
+  const path = [];
+  for (const part of [...segments, ...target.split("/")]) {
+    if (part === "." || part === "") continue;
+    if (part === ".." && path.length && path.at(-1) !== "..") path.pop();
+    else path.push(part);
+  }
+  return path.join("/");
+}
+
+export function pageHref(file, routine) {
+  const query = new URLSearchParams();
+  if (file) query.set("file", file);
+  if (routine !== undefined) query.set("routine", routine);
+  return "?" + query;
+}
+
+export function targetHref(current, target) {
+  const [file, routine] = target.split("#");
+  return pageHref(file ? relativePath(current, file) : current, routine);
+}
 
 export function createFileExplorer(root) {
   const folders = new Map();
@@ -29,7 +51,7 @@ export function createFileExplorer(root) {
           const file = prefix + name;
           const item = document.createElement("li");
           const link = document.createElement("a");
-          link.href = pageHref([file]);
+          link.href = pageHref(file);
           link.textContent = name;
           link.title = file;
           item.append(link);

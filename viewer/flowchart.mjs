@@ -1,4 +1,5 @@
 import {separateRoutes} from "./routing.mjs";
+import {targetHref} from "./file-tree.mjs";
 import {lowerControlFlow} from "./compiler.mjs?v=2";
 
 export function buildGraph(body) {
@@ -64,12 +65,6 @@ function blockContexts(graph) {
     while (owner.end < line) owner = owner.parent;
     owners.set(node.id, owner);
     owner.last = index;
-    for (const edge of node.edges) {
-      if (!edge.leaveLoop) continue;
-      for (let region = owner; region && region.start > edge.leaveLoop; region = region.parent) {
-        region.hasLeave = true;
-      }
-    }
   }
   for (const region of regions.reverse()) {
     if (region.last !== undefined) region.parent.last = Math.max(region.parent.last ?? -1, region.last);
@@ -87,8 +82,8 @@ function planBranchJoins(graph, boxes, arms) {
     const [yes, no] = node.edges;
     const box = boxes.get(node.id);
     const first = graph[i + 1], tail = graph[end];
-    if (yes.id !== first.id || boxes.get(first.id).row !== box.row || box.exitPorts?.has(no)) continue;
-    if (tail.edges.length !== 1 || tail.edges[0].id !== no.id || tail.edges[0].leave) continue;
+    if (yes.id !== first.id || boxes.get(first.id).row !== box.row) continue;
+    if (tail.edges.length !== 1 || tail.edges[0].id !== no.id) continue;
     const target = boxes.get(no.id);
     if (target.mid > box.mid && graph[end + 1]?.id !== no.id) continue;
     const members = joins.get(tail) ?? [];
@@ -120,13 +115,8 @@ export function layoutFlowchart(graph, pen) {
   const rows = [];
   const indices = new Map(graph.map((node, i) => [node.id, i]));
   const contexts = blockContexts(graph);
-  const active = [];
-  let nextRepeatHeader;
   for (const [i, node] of graph.entries()) {
-    while (active.length && active.at(-1).end === i) active.pop();
-    const repeatHeader = nextRepeatHeader;
-    nextRepeatHeader = undefined;
-    const lane = repeatHeader ? repeatHeader.lane - 1 : node.lane - active.length;
+    const lane = node.lane;
     const decision = node.type === "Decision";
     const width = decision ? 244 : node.type === "Return" && node.text === "return" ? 90 : 170;
     const lines = wrap(node.text, decision ? 148 : width - 20, pen);
@@ -141,44 +131,21 @@ export function layoutFlowchart(graph, pen) {
     }
     const prev = graph[i - 1];
     const match = prev?.edges.find(edge => edge.label === "Yes");
-    const alongside = match?.id === node.id && !match.leave && !match.continue && lane === boxes.get(prev.id).lane + 1;
-    if (!alongside && !repeatHeader) rows.push({height: 0, nodes: []});
+    const alongside = match?.id === node.id && lane === boxes.get(prev.id).lane + 1;
+    if (!alongside) rows.push({height: 0, nodes: []});
     const row = rows.at(-1);
     row.height = Math.max(row.height, height);
-    if (repeatHeader) row.nodes.unshift(node);
-    else row.nodes.push(node);
+    row.nodes.push(node);
     const x = lane * 298;
-    const box = {index: i, x, lane, width, height, lines, row, repeatHeader, text: node.text, left: x - width / 2, right: x + width / 2};
+    const box = {x, lane, width, height, lines, row, text: node.text, left: x - width / 2, right: x + width / 2};
     const previous = lastInLane.get(lane);
     if (previous) previous.nextInLane = box;
     lastInLane.set(lane, box);
     boxes.set(node.id, box);
-    if (decision) {
-      const [yes, no] = node.edges;
-      const matched = contexts.arms.get(node.id);
-      const end = matched?.last + 1;
-      // Keep an arm with a loop exit on the main column. Its bypass passes to the right of the arm.
-      if (graph[i + 1]?.id === yes.id && graph[i + 1].lane === node.lane + 1 &&
-          matched?.hasLeave && graph[end]?.id === no.id && !no.leave && !no.continue) {
-        box.bypass = {edge: no};
-        active.push({end});
-      }
-      // Give a completed arm its own way back to the loop when the fallback occupies its right side.
-      const arm = active.at(-1);
-      const tail = graph[i + 1];
-      if (arm?.end === i + 2 && graph[arm.end].lane === node.lane &&
-          yes.leaveLoop && !no.leave && !no.continue && tail?.id === no.id && tail.type === "Action" &&
-          tail.edges[0].id === yes.leaveLoop && !tail.edges[0].leave) {
-        const header = boxes.get(yes.leaveLoop);
-        const neighbor = lastInLane.get(lane - 1);
-        if (header?.lane === lane && (!neighbor || neighbor.index < header.index)) nextRepeatHeader = header;
-      }
-    }
   }
 
   let y = 24;
-  for (const [index, row] of rows.entries()) {
-    row.index = index;
+  for (const row of rows) {
     row.left = boxes.get(row.nodes[0].id).left;
     y += (row.nodes.length - 1) * 16;
     row.mid = y + row.height / 2;
@@ -197,42 +164,19 @@ export function layoutFlowchart(graph, pen) {
     box.y = box.mid - box.height / 2;
     box.bottom = box.mid + box.height / 2;
   }
-  const exitedLoops = new Set();
-  for (const node of graph) {
-    for (const edge of node.edges) if (edge.leaveLoop) exitedLoops.add(edge.leaveLoop);
-  }
-  const usesExitTrack = (node, edge) => edge.leaveLoop || (edge.label === "No" && exitedLoops.has(node.id));
-  const exits = new Map();
   for (const [i, node] of graph.entries()) {
     const a = boxes.get(node.id);
     for (const edge of node.edges) {
       const b = boxes.get(edge.id);
-      if (!usesExitTrack(node, edge)) {
-        if (a.x === b.x && a.nextInLane?.mid < b.mid) {
-          // A short loop needs only the space beside the rows it skips.
-          let boundary = a.left;
-          for (let j = i; j <= indices.get(edge.id); j++) {
-            const row = boxes.get(graph[j].id).row;
-            boundary = Math.min(boundary, row.left);
-          }
-          a.skipLeft = boundary;
+      if (a.x === b.x && a.nextInLane?.mid < b.mid) {
+        // A short loop needs only the space beside the rows it skips.
+        let boundary = a.left;
+        for (let j = i; j <= indices.get(edge.id); j++) {
+          const row = boxes.get(graph[j].id).row;
+          boundary = Math.min(boundary, row.left);
         }
-        continue;
+        a.skipLeft = boundary;
       }
-      const region = contexts.blocks.get(edge.leaveLoop ?? node.id) ?? contexts.root;
-      const exit = exits.get(b) ?? {region, minY: b.arriveY - 10, maxY: b.arriveY - 10,
-        firstRow: b.row.index, lastRow: b.row.index};
-      // Separate the ports if both outcomes exit, or a neighbor occupies the left side.
-      const down = a.row.nodes[0].id !== node.id ||
-        (edge.label === "Yes" && usesExitTrack(node, node.edges[1]));
-      const port = {down, y: down ? a.row.bottom + 16 : a.mid};
-      (a.exitPorts ??= new Map()).set(edge, port);
-      exit.firstRow = Math.min(exit.firstRow, a.row.index);
-      exit.lastRow = Math.max(exit.lastRow, a.row.index);
-      exit.minY = Math.min(exit.minY, port.y);
-      exit.maxY = Math.max(exit.maxY, port.y);
-      while (exit.region.start > region.start || exit.region.end < region.end) exit.region = exit.region.parent;
-      exits.set(b, exit);
     }
   }
   planBranchJoins(graph, boxes, contexts.arms);
@@ -246,11 +190,11 @@ export function layoutFlowchart(graph, pen) {
   }
   for (const [id, box] of boxes) include(contexts.owners.get(id), box.left, box.right);
   for (const region of contexts.regions) include(region.parent, region.left, region.right);
-  const layout = {boxes, exits, contexts, rows, height: y - 34};
+  const layout = {boxes, contexts, rows, height: y - 34};
   return {...layout, ...planRoutes(graph, layout)};
 }
 
-function planRoutes(graph, {boxes, exits, contexts, rows, height}) {
+function planRoutes(graph, {boxes, contexts, height}) {
   let left = Infinity, right = -Infinity;
   for (const box of boxes.values()) {
     left = Math.min(left, box.left);
@@ -263,25 +207,14 @@ function planRoutes(graph, {boxes, exits, contexts, rows, height}) {
     return track;
   }
   const routes = [];
-  for (const [b, exit] of exits) {
-    let boundary = exit.region.left;
-    for (let i = exit.firstRow; i <= exit.lastRow; i++) boundary = Math.min(boundary, rows[i].left);
-    const rail = sideTrack("left", exit.minY, exit.maxY, b, exit.region, boundary);
-    exit.rail = rail;
-    const turnY = b.arriveY - 10;
-    routes.push({target: b, points: [[rail, exit.minY], [rail, exit.maxY]], trunk: true},
-      {target: b, points: [[rail, turnY], [b.x, turnY], [b.x, b.y]], outlet: true});
-  }
   for (const node of graph) {
     const a = boxes.get(node.id);
     for (const edge of node.edges) {
       const b = boxes.get(edge.id);
       const forward = b.mid > a.mid;
       const blocked = a.nextInLane && a.nextInLane.mid < b.mid;
-      const matchExit = edge.label === "Yes" &&
-        (edge.leave || edge.continue || node.edges.every(other => other.id === edge.id));
+      const matchExit = edge.label === "Yes" && node.edges.every(other => other.id === edge.id);
       let points, labelX, labelY;
-      const port = a.exitPorts?.get(edge);
       const join = a.joinPorts?.get(edge);
       let region = contexts.owners.get(node.id);
       const loop = contexts.blocks.get(edge.id);
@@ -291,25 +224,6 @@ function planRoutes(graph, {boxes, exits, contexts, rows, height}) {
         points = [[a.x, a.bottom], [a.x, join.y], [join.nextX, join.y]];
         labelX = a.x - 16;
         labelY = a.bottom + 20;
-      } else if (port) {
-        const rail = exits.get(b).rail;
-        const {down, y: startY} = port;
-        points = down ? [[a.x, a.bottom], [a.x, startY], [rail, startY]] : [[a.left, startY], [rail, startY]];
-        labelX = down ? a.x - 16 : a.left - 16;
-        labelY = down ? a.bottom + 14 : startY - 8;
-      } else if (a.bypass?.edge === edge) {
-        const arm = contexts.arms.get(node.id);
-        a.bypass.track = sideTrack("right", a.mid, b.mid, b, arm, arm.right);
-        labelX = a.right + 16;
-        labelY = a.mid - 8;
-      } else if (a.repeatHeader === b) {
-        const entryX = b.x - b.width / 4;
-        const turnY = b.row.bottom + 16;
-        points = [[a.x, a.y], [a.x, turnY], [entryX, turnY], [entryX, b.mid + b.height / 4]];
-      } else if (a.row === b.row && b.repeatHeader) {
-        points = [[a.left, a.mid], [b.right, b.mid]];
-        labelX = (a.left + b.right) / 2;
-        labelY = a.mid - 8;
       } else if (a.row === b.row && b.x > a.x) {
         points = [[a.right, a.mid], [b.left, b.mid]];
         labelX = (a.right + b.left) / 2;
@@ -344,10 +258,10 @@ function planRoutes(graph, {boxes, exits, contexts, rows, height}) {
         labelY = down ? a.bottom + 14 : startY - 8;
       }
       routes.push({source: a, target: b, edge, points, labelX, labelY,
-        owner: port ? exits.get(b).region : region, joins: join?.nextEdge, exit: port && exits.get(b)});
+        owner: region, joins: join?.nextEdge});
     }
   }
-  // Resolve every request together, including exit trunks. A parent must clear
+  // Resolve every request together. A parent must clear
   // the actual child tracks even when its header is the first node in the graph.
   const insideOut = new Map([...contexts.regions, contexts.root].map((region, i) => [region, i]));
   requests.sort((a, b) => insideOut.get(a.region) - insideOut.get(b.region) || a.lo - b.lo);
@@ -364,18 +278,8 @@ function planRoutes(graph, {boxes, exits, contexts, rows, height}) {
     occupied.get(x).push(track);
     for (let parent = region.parent; parent; parent = parent.parent) parent[side] = bound(parent[side], x);
   }
-  for (const exit of exits.values()) exit.rail = exit.rail.x;
   for (const route of routes) {
-    const {source: a, target: b, edge} = route;
-    if (a?.bypass && a.bypass.edge === edge) {
-      const rail = a.bypass.track.x, above = b.row.top - 18;
-      a.bypass.rail = rail;
-      route.points = b.left > rail && b.row.nodes[0].id === edge.id
-        ? [[a.right, a.mid], [rail, a.mid], [rail, b.mid], [b.left, b.mid]]
-        : [[a.right, a.mid], [rail, a.mid], [rail, above], [b.x, above], [b.x, b.y]];
-    } else {
-      route.points = route.points.map(([x, y]) => [x.x ?? x, y]);
-    }
+    route.points = route.points.map(([x, y]) => [x.x ?? x, y]);
   }
   separateRoutes(routes, boxes);
   for (const route of routes) {
@@ -390,12 +294,7 @@ function planRoutes(graph, {boxes, exits, contexts, rows, height}) {
   return {routes, left, right, height};
 }
 
-export function siblingHref(sourcePath, target) {
-  const directory = sourcePath.slice(0, sourcePath.lastIndexOf("/") + 1);
-  return "?" + new URLSearchParams({file: directory + target});
-}
-
-export function drawFlowchart(graph, sourcePath = "", hrefFor = target => siblingHref(sourcePath, target)) {
+export function drawFlowchart(graph, sourcePath = "") {
   const chart = svg("svg", {role: "group", "aria-label": "Procedure flowchart"});
   const marker = svg("marker", {id: "arrow", viewBox: "0 0 8 8", refX: 8, refY: 4,
     markerWidth: 8, markerHeight: 8, orient: "auto", markerUnits: "userSpaceOnUse"});
@@ -412,7 +311,7 @@ export function drawFlowchart(graph, sourcePath = "", hrefFor = target => siblin
     const {x, width, height, lines} = box;
     const attributes = {id: "step-" + node.id, "aria-label": node.text};
     const group = node.target
-      ? svg("a", {...attributes, href: hrefFor(node.target), class: "routine-link",
+      ? svg("a", {...attributes, href: targetHref(sourcePath, node.target), class: "routine-link",
           "aria-label": `${node.text} (open ${node.target})`})
       : svg("g", {...attributes, tabindex: -1, role: "group"});
     if (node.type === "Action" && !node.target) {
@@ -437,15 +336,15 @@ export function drawFlowchart(graph, sourcePath = "", hrefFor = target => siblin
 
   for (const route of routes) {
     const {source, target, edge, points, labelX, labelY} = route;
-    const wire = edge?.leave || edge?.continue ? svg("a", {href: "#step-" + edge.id}) : svg("g");
-    if (edge) wire.append(svg("title", {}, `${source.text} → ${edge.label ? edge.label + " → " : ""}${target.text}`));
+    const wire = svg("g");
+    wire.append(svg("title", {}, `${source.text} → ${edge.label ? edge.label + " → " : ""}${target.text}`));
     const strokes = route.strokes ?? [points];
     for (const [i, stroke] of strokes.entries()) {
-      const arrow = !route.trunk && i === strokes.length - 1;
+      const arrow = i === strokes.length - 1;
       wire.append(svg("polyline", {points: stroke.map(p => p.join(",")).join(" "),
         ...(arrow && {"marker-end": "url(#arrow)"})}));
     }
-    if (edge?.label) wire.append(svg("text", {x: labelX, y: labelY, class: "edge-label", "text-anchor": "middle"}, edge.label));
+    if (edge.label) wire.append(svg("text", {x: labelX, y: labelY, class: "edge-label", "text-anchor": "middle"}, edge.label));
     wires.append(wire);
   }
   const width = right - left;
