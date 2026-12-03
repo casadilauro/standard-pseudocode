@@ -40,9 +40,10 @@ languages.setMonarchTokensProvider("irl", {
     root: [
       [/^\s*\/\/.*/, "comment"],
       [/ {2,}\/\/.*|\s\/\/(?=[ \t]+[A-Za-z_]).*/, "comment"],
+      [/!!.*/, "todo"],
       [/\/\*/, "comment", "@comment"],
       [/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/, "string"],
-      [/\b(?:struct|function|procedure|const|return|if|then|else|switch|case|default|for|in|while|do|and|or|not|is|true|false)\b/, "keyword"],
+      [/\b(?:struct|function|procedure|const|return|if|then|else|switch|case|default|for|in|while|do|and|or|not|is|true|false|mock)\b/, "keyword"],
       [/\b(?:string|int|float|number|bool|array)\b/, "type"],
       [/\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/, "number"],
       [/[A-Za-z_]\w*/, ""],
@@ -61,6 +62,7 @@ editor.defineTheme("spe-studio", {
   rules: [
     {token: "keyword", foreground: "753C86", fontStyle: "bold"},
     {token: "type", foreground: "206657"},
+    {token: "todo.irl", foreground: "AD2535", fontStyle: "bold"},
     {token: "field", foreground: "805220"},
     {token: "link", foreground: "265E78"},
     {token: "path", foreground: "884119"},

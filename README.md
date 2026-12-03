@@ -125,6 +125,21 @@ Struct fields, typed variables and constants accept primitives, struct names and
 `array[type]`. Switch cases take the first match. A `do:` suite runs before its
 trailing `while condition` test.
 
+Mark unfinished logic with `!!` on its own line or after a statement. Everything
+after the marker on that line is prose. Studio shows the note in red in the
+editor and beside the selected routine’s diagram. An indented note can be the
+entire body while you sketch a function or branch.
+
+```text
+function load_measurements() -> array[number]:
+  !! Read the latest measurements from the instrument.
+  values = mock(array[number])
+  return values
+```
+
+`mock(type)` stands in for a value of any IRL type, including a named struct or
+a nested array. Use it in an assignment, a call, or directly in `return`.
+
 Use `/* ... */` for block comments and `//` for a comment line. Within a line,
 two spaces before `//` introduce a comment. A spaced word after a spaced
 `//` also starts a comment, as in `5 // 2 // quotient`. To divide by a named

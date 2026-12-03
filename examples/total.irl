@@ -2,6 +2,11 @@
 struct Batch:
   array[number] values
 
+function load_batch() -> Batch:
+  !! Read the measurements from the instrument.
+  batch = mock(Batch)
+  return batch
+
 function positive(number value) -> number:
   if value > 0:
     return value

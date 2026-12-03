@@ -159,6 +159,13 @@ function render(result) {
   document.querySelector("#ast").textContent = JSON.stringify(result, null, 2);
   document.querySelector("#graph").textContent = JSON.stringify(graph, null, 2);
   const givens = document.createDocumentFragment();
+  for (const note of result.todos ?? []) {
+    if (note.routine && note.routine !== selected?.name) continue;
+    const item = document.createElement("li");
+    item.className = "todo";
+    item.textContent = `Line ${note.line} · ${note.text}`;
+    givens.append(item);
+  }
   for (const {name} of result.imports) {
     const item = document.createElement("li");
     const link = document.createElement("a");
@@ -196,13 +203,13 @@ function render(result) {
     givens.append(item);
   }
   document.querySelector("#context h3").textContent =
-    result.records.length && !graph.nodes.length ? "Definitions" : "Procedure context";
+    result.records.length && !graph.nodes.length && !selected ? "Definitions" : "Procedure context";
   document.querySelector("#context").hidden = !givens.childElementCount;
   document.querySelector("#givens").replaceChildren(givens);
   flow.hidden = false;
   statusText.className = "valid";
   const count = graph.nodes.filter(node => node.type === "Action").length;
-  statusText.textContent = graph.nodes.length ? `Valid procedure · ${count} action${count === 1 ? "" : "s"}` : "Valid definitions";
+  statusText.textContent = graph.nodes.length || selected ? `Valid procedure · ${count} action${count === 1 ? "" : "s"}` : "Valid definitions";
 }
 
 routineSelect.addEventListener("change", () => {

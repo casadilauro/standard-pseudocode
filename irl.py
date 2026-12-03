@@ -5,8 +5,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
-from spe import (Action, Document, Field, ForEach, Function, IDENTIFIER, If, Or,
+from spe import (Action, Document as SpeDocument, Field, ForEach, Function, IDENTIFIER, If, Or,
                  Otherwise, ParseError, Record, Return, While)
+
+
+@dataclass(frozen=True)
+class Todo:
+    text: str
+    line: int
+    routine: str | None
+
+
+@dataclass(frozen=True)
+class Document(SpeDocument):
+    todos: tuple[Todo, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -33,13 +45,14 @@ class DoWhile:
 
 STRING = r'"(?:\\.|[^"\\\n])*"' + "|" + r"'(?:\\.|[^'\\\n])*'"
 NUMBER = r"(?:[0-9]+(?:\.[0-9]+)?)(?:[eE][+-]?[0-9]+)?"
+TODO = r"!![^\n]*"
 COMMENTS = re.compile(
-    rf"{STRING}|(?P<line>^[ \t]*//[^\n]*|(?<!\S)//(?=[ \t]+[A-Za-z_])[^\n]*|(?<=  )//[^\n]*)"
+    rf"{STRING}|{TODO}|(?P<line>^[ \t]*//[^\n]*|(?<!\S)//(?=[ \t]+[A-Za-z_])[^\n]*|(?<=  )//[^\n]*)"
     r"|(?P<block>/\*[\s\S]*?(?:\*/|\Z))", re.MULTILINE)
-TOKEN = re.compile(rf"{STRING}|{NUMBER}|{IDENTIFIER}|->|==|!=|<=|>=|//|\S")
+TOKEN = re.compile(rf"{STRING}|{TODO}|{NUMBER}|{IDENTIFIER}|->|==|!=|<=|>=|//|\S")
 TYPES = {"string", "int", "float", "number", "bool", "array"}
 KEYWORDS = set("""const struct function procedure return if then else switch case default
-                  for in while do and or not is true false input print""".split()) | TYPES
+                  for in while do and or not is true false input print mock""".split()) | TYPES
 PRECEDENCE = {"or": 1, "and": 2, "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4,
               ">=": 4, "is": 4, "+": 5, "-": 5, "*": 6, "/": 6, "//": 6, "%": 6, "^": 8}
 
@@ -61,9 +74,14 @@ class Line:
         self.number = number
         self.text = text.rstrip()
         self.tokens = list(TOKEN.finditer(self.text))
+        self.todo = None
+        if self.tokens[-1][0].startswith("!!"):
+            note = self.tokens.pop()
+            self.todo = note[0]
+            self.text = self.text[:note.start()].rstrip()
         self.pos = 0
         self.indent = len(original) - len(original.lstrip())
-        if original[:self.indent].strip(" "):
+        if self.tokens and original[:self.indent].strip(" "):
             raise ParseError(number, 1, "Indent with spaces.")
 
     def peek(self, offset=0):
@@ -119,6 +137,10 @@ class Line:
             self.require(")")
         elif self.accept("["):
             self.arguments("]")
+        elif self.accept("mock"):
+            self.require("(")
+            self.annotation()
+            self.require(")")
         elif re.fullmatch(NUMBER, value) or re.fullmatch(STRING, value) or value in ("true", "false"):
             self.pos += 1
         else:
@@ -160,10 +182,21 @@ class Line:
 
 class Parser:
     def __init__(self, source):
-        source = source.replace("\r\n", "\n").replace("\r", "\n")
         self.raw = source.splitlines()
-        self.lines = [Line(n, text, self.raw[n - 1]) for n, text in enumerate(uncomment(source).splitlines(), 1)
-                      if text.strip()]
+        self.lines = []
+        self.todos = []
+        routine = None
+        for n, text in enumerate(uncomment("\n".join(self.raw)).split("\n"), 1):
+            if not text.strip():
+                continue
+            line = Line(n, text, self.raw[n - 1])
+            if line.tokens:
+                self.lines.append(line)
+                if not line.indent:
+                    routine = line.peek(1) if line.peek() in ("function", "procedure") else None
+            if line.todo:
+                owner = routine if line.indent or line.tokens else None
+                self.todos.append(Todo(line.todo, n, owner))
         self.pos = 0
 
     def child_indent(self, header):
@@ -303,7 +336,7 @@ class Parser:
             returns = (Field("result", line.annotation(), line.number),) if line.accept("->") else ()
             routines.append(Routine(name, tuple(params), returns, line.number, kind,
                                     self.suite(line, optional_colon=True)))
-        return Document((), tuple(body), tuple(records), tuple(routines))
+        return Document((), tuple(body), tuple(records), tuple(routines), todos=tuple(self.todos))
 
 
 def parse(source: str) -> Document:

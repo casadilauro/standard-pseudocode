@@ -34,9 +34,14 @@
     ["total // (count)  // 2 operands", ["comment"]],
     ['"https://host/ // word /* literal */"', ["string"]],
     ["  // read measurements", ["comment"]],
+    ["  !! measure // twice /* later", ["todo"]],
+    ['"!! literal" !! return the result', ["string", "todo"]],
+    ["// !! ordinary comment", ["comment"]],
+    ["/* !! ordinary comment */", ["comment"]],
+    ["return mock(array[int]) !! read inputs", ["todo"]],
   ]) {
     const actual = editor.tokenize(source, "irl")[0].map(t => t.type.split(".")[0])
-      .filter(type => ["number", "comment", "string"].includes(type));
+      .filter(type => ["number", "comment", "string", "todo"].includes(type));
     if (JSON.stringify(actual) !== JSON.stringify(expected)) {
       throw new Error(`Line "${source}" produced ${actual}, expected ${expected}`);
     }

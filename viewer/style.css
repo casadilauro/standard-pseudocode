@@ -76,6 +76,7 @@ ul { padding-left: 19px; font-size: 14px; }
 #flow .routine-link text { fill: #265e78; text-decoration: underline; }
 #flow .routine-link:focus-visible rect { stroke: #265e78; stroke-width: 3; }
 #givens { list-style: none; padding: 0; }
+#givens .todo { color: #ad2535; font-weight: 600; }
 #givens li { overflow-wrap: anywhere; white-space: pre-wrap; padding-block: 4px; }
 #givens li + li { border-top: 1px solid var(--line); }
 #givens summary { font-weight: 600; }

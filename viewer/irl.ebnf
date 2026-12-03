@@ -37,14 +37,17 @@ unary          = ( "+" | "-" ), unary | power ;
 power          = postfix, [ "^", unary ] ;
 postfix        = primary, { "(", [ arguments ], ")" | "[", expression, "]" | ".", identifier } ;
 primary        = identifier | number | string | "true" | "false"
+               | "mock", "(", type, ")"
                | "(", expression, ")" | "[", [ arguments ], "]" ;
 arguments      = expression, { ",", expression } ;
 
 (* Indent a suite with spaces. An indented comment alone may stand for its statements.
    Identifiers start with an ASCII letter or underscore, followed by letters, digits
-   or underscores. Keywords, type names, input and print are reserved.
+   or underscores. Keywords, type names, mock, input and print are reserved.
    Numbers are decimal with optional fraction and exponent. Strings use single or
    double quotes and backslash escapes. Each expression fits on one line.
+   !! marks unfinished logic through the end of the line. An indented !! note
+   can form an entire routine or branch body. mock(type) is a typed placeholder.
    /* ... */ comments can span lines. // starts a comment at the beginning of a
    line, after two spaces, or when whitespace separates it from the previous token
    and a following word. Otherwise // divides: 5 // 2, total//count, total // (count). *)
