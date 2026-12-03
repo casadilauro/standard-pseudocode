@@ -1,0 +1,29 @@
+{
+  "name": "irl-language",
+  "publisher": "local",
+  "displayName": "IRL",
+  "description": "Language highlighting for IRL procedures",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages"],
+  "activationEvents": ["onLanguage:irl"],
+  "main": "./extension.js",
+  "files": ["extension.js", "highlighting.js", "irl.tmLanguage.json"],
+  "contributes": {
+    "languages": [{ "id": "irl", "aliases": ["IRL"], "extensions": [".irl"] }],
+    "grammars": [{ "language": "irl", "scopeName": "source.irl", "path": "./irl.tmLanguage.json" }],
+    "configurationDefaults": {
+      "[irl]": {
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "editor.detectIndentation": false
+      }
+    }
+  },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "devDependencies": {
+    "vscode-oniguruma": "1.7.0",
+    "vscode-textmate": "9.2.0"
+  }
+}

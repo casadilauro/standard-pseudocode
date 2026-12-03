@@ -1,0 +1,7 @@
+---
+is: type
+id: Sample
+arguments:
+    title: string
+    parameters: integer
+---

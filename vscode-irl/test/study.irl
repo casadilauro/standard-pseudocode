@@ -1,0 +1,21 @@
+import types
+
+---
+id: collect_sample
+arguments:
+    parameters:
+        sample: types.Sample
+    returns:
+        batch: array[types.Sample] | null
+is: function
+---
+
+a prompt is,
+    if the text says sample.title, quote it literally
+
+an example is,
+return sample.title verbatim
+
+if sample.title is missing,
+    [collect a sample](steps/collect.irl)
+return the sample.title
